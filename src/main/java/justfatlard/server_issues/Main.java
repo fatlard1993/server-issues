@@ -54,16 +54,15 @@ public class Main implements ModInitializer {
 	}
 
 	private static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registry) {
-		dispatcher.register(Commands.literal("bug")
+		dispatcher.register(Commands.literal(Routing.BUG)
 			.then(Commands.argument("what happened", StringArgumentType.greedyString())
-				.executes(context -> submit(context, "bug"))));
-		dispatcher.register(Commands.literal("idea")
+				.executes(context -> route(context, Routing.BUG, "what happened"))));
+		dispatcher.register(Commands.literal(Routing.IDEA)
 			.then(Commands.argument("what you would like", StringArgumentType.greedyString())
-				.executes(context -> submit(context, "idea"))));
-		dispatcher.register(Commands.literal("mess")
+				.executes(context -> route(context, Routing.IDEA, "what you would like"))));
+		dispatcher.register(Commands.literal(Routing.MESS)
 			.then(Commands.argument("what is wrong here", StringArgumentType.greedyString())
-				.executes(context -> Messes.submit(context.getSource(), message(context, "what is wrong here"),
-					lookingAt(context.getSource().getPlayer())))));
+				.executes(context -> route(context, Routing.MESS, "what is wrong here"))));
 		dispatcher.register(Commands.literal("issues")
 			.requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
 			.executes(context -> list(context.getSource(), SHOWN_BY_DEFAULT))
@@ -81,10 +80,35 @@ public class Main implements ModInitializer {
 			.then(Messes.undo()));
 	}
 
-	private static int submit(CommandContext<CommandSourceStack> context, String kind) {
+	/**
+	 * Files the report as the kind it reads as, which is usually the command it was sent with. A mess
+	 * the server cannot take (mess reports off, or nobody standing at it) goes in as a bug, which is
+	 * what the player would otherwise have been told to send.
+	 */
+	private static int route(CommandContext<CommandSourceStack> context, String sent, String argument) {
 		CommandSourceStack source = context.getSource();
-		String message = message(context, kind.equals("bug") ? "what happened" : "what you would like");
+		String message = message(context, argument);
+		boolean messes = Messes.accepting(source);
 
+		String kind = Routing.better(sent, message).filter(better -> messes || !better.equals(Routing.MESS)).orElse(sent);
+		String note = null;
+		if (kind.equals(Routing.MESS) && !messes) {
+			kind = Routing.BUG;
+			note = "This server does not take mess reports here, so it went in as a bug.";
+		} else if (!kind.equals(sent)) {
+			note = "That reads more like " + a(kind) + " than " + a(sent) + ", so it went in as one.";
+		}
+		String sentAs = kind.equals(sent) ? null : sent;
+
+		if (kind.equals(Routing.MESS)) return Messes.submit(source, message, lookingAt(source.getPlayer()), sentAs, note);
+		return submit(source, kind, message, sentAs, note);
+	}
+
+	private static String a(String kind) {
+		return (kind.equals(Routing.IDEA) ? "an " : "a ") + kind;
+	}
+
+	private static int submit(CommandSourceStack source, String kind, String message, String sentAs, String note) {
 		ServerPlayer player = source.getPlayer();
 		long now = System.currentTimeMillis();
 		if (player != null) {
@@ -100,17 +124,18 @@ public class Main implements ModInitializer {
 			player != null ? player.getGameProfile().name() : source.getTextName(),
 			player != null ? player.getUUID().toString() : "",
 			source.getLevel().dimension().identifier().toString(),
-			at.getX(), at.getY(), at.getZ(), lookingAt(player), message);
+			at.getX(), at.getY(), at.getZ(), lookingAt(player), message, sentAs);
 		if (number < 0) {
 			source.sendFailure(Component.literal("That did not save. Tell an admin another way, please."));
 			return 0;
 		}
 
 		if (player != null) lastSent.put(player.getUUID(), now);
-		LOGGER.info("[{}] #{} {} from {}: {}", MOD_ID, number, kind, source.getTextName(), message);
-		String what = kind.equals("bug") ? "Bug" : "Idea";
-		source.sendSuccess(() -> Component.literal("Thanks! " + what + " #" + number + " saved for the admins.")
-			.withStyle(ChatFormatting.GREEN), false);
+		LOGGER.info("[{}] #{} {}{} from {}: {}", MOD_ID, number, kind, sentAs == null ? "" : " (sent as " + sentAs + ")",
+			source.getTextName(), message);
+		String what = kind.equals(Routing.BUG) ? "Bug" : "Idea";
+		source.sendSuccess(() -> Component.literal((note == null ? "" : note + " ") + "Thanks! " + what + " #" + number
+			+ " saved for the admins.").withStyle(ChatFormatting.GREEN), false);
 		return number;
 	}
 

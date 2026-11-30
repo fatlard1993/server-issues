@@ -55,17 +55,19 @@ public final class Messes {
 
 	private static final Map<UUID, Long> lastSent = new ConcurrentHashMap<>();
 
-	public static int submit(CommandSourceStack source, String message, String lookingAt) {
+	/** Whether a mess report from here can be taken: mess reports on, and a player standing at it. */
+	public static boolean accepting(CommandSourceStack source) {
+		return Settings.onMess() != Settings.OnMess.OFF && source.getPlayer() != null;
+	}
+
+	/**
+	 * Only once {@link #accepting} has said yes. {@code sentAs} and {@code note} are set when the report
+	 * was sent with another command and reads as a mess: the first goes in the report, the second leads
+	 * the player's reply.
+	 */
+	public static int submit(CommandSourceStack source, String message, String lookingAt, String sentAs, String note) {
 		Settings.OnMess onMess = Settings.onMess();
 		ServerPlayer player = source.getPlayer();
-		if (onMess == Settings.OnMess.OFF) {
-			source.sendFailure(Component.literal("This server does not take mess reports. /bug says it in words."));
-			return 0;
-		}
-		if (player == null) {
-			source.sendFailure(Component.literal("A mess is reported by a player standing at it."));
-			return 0;
-		}
 		long now = System.currentTimeMillis();
 		Long last = lastSent.get(player.getUUID());
 		if (last != null && now - last < COOLDOWN_MILLIS) {
@@ -78,7 +80,7 @@ public final class Messes {
 		String name = player.getGameProfile().name();
 		String dimension = level.dimension().identifier().toString();
 		int number = IssueLog.add(KIND, name, player.getUUID().toString(), dimension,
-			at.getX(), at.getY(), at.getZ(), lookingAt, message);
+			at.getX(), at.getY(), at.getZ(), lookingAt, message, sentAs);
 		if (number < 0) {
 			source.sendFailure(Component.literal("That did not save. Tell an admin another way, please."));
 			return 0;
@@ -99,13 +101,14 @@ public final class Messes {
 			&& (onMess == Settings.OnMess.INVESTIGATE || onMess == Settings.OnMess.FIX);
 		if (toClaude) {
 			MessSession.open(settings, onMess, number, name, "Mess report #" + number + " from " + name + " at " + at.getX()
-				+ " " + at.getY() + " " + at.getZ() + " in " + dimension + ", in their words: \"" + message
+				+ " " + at.getY() + " " + at.getZ() + " in " + dimension + (sentAs == null ? "" : ", sent with /" + sentAs
+				+ " and filed as a mess for its words") + ", in their words: \"" + message
 				+ "\". What the scan saw, what it cleaned and what it left: " + account.toAbsolutePath() + ".");
 		}
 
-		Main.LOGGER.info("[{}] #{} mess from {} at {} {} {}: {} (cleaned {})", Main.MOD_ID, number, name,
-			at.getX(), at.getY(), at.getZ(), message, cleaned);
-		source.sendSuccess(() -> Component.literal(reply(number, findings, cleaning, cleaned, toClaude))
+		Main.LOGGER.info("[{}] #{} mess{} from {} at {} {} {}: {} (cleaned {})", Main.MOD_ID, number,
+			sentAs == null ? "" : " (sent as " + sentAs + ")", name, at.getX(), at.getY(), at.getZ(), message, cleaned);
+		source.sendSuccess(() -> Component.literal((note == null ? "" : note + " ") + reply(number, findings, cleaning, cleaned, toClaude))
 			.withStyle(ChatFormatting.GREEN), false);
 		return number;
 	}

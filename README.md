@@ -8,6 +8,8 @@ Players tell the admins what went wrong, or what could be better, from inside th
 - `/issues [count]` - ops read back the latest open reports (five unless told, up to 50).
 - `/issues close <number> [why]`, `/issues reopen <number>` - ops mark a report dealt with, or not after all.
 
+A report sent with the wrong one of the three is filed as the one it reads as, and the player is told so: `/mess i lost my dogs when i teleported` goes in as a bug, `/bug someone griefed my house` as a mess (scanned and cleaned like any other). It moves only when nothing in it speaks for the command it was sent with and its words point one way; anything less clear stays where it was sent. A moved report keeps the command it came in with as `"sentAs"`. A mess the server cannot take (mess reports `off`, or sent from the console) goes in as a bug.
+
 Each report is saved with the time it was sent, who sent it, where they were standing and the block they were looking at, one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`), so the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
 
 A player can send one every few seconds at most, and a report is as long as a chat message can be.
@@ -47,7 +49,7 @@ A player can send one mess report a minute. Set in `config/server-issues.json`, 
 - `investigate` - when something was left, or nothing was found, a Claude session reads the account and the logs and says what it would clean, and cleans nothing until a maintainer joins and says go.
 - `fix` - the same, and Claude cleans what is plainly mess with `/issues clean`, which is written down and can be undone like the rest. It leaves anything near a build, or larger than a few hundred blocks, for a maintainer.
 - `report` - the report and its account, with nothing cleaned.
-- `off` - no mess reports.
+- `off` - no mess reports; `/mess` goes in as a bug.
 
 Mess reports within the hour of a mess session's start go to that same session, so a griefing spree is one cleanup, and players cannot start sessions faster than one an hour. The session shows up in `/maintain sessions` as "a mess" by the player who reported it. Its briefing can be replaced like the others, in `config/server-issues-mess-briefing.md`; `{server}`, `{mess}` (the report and where its account is) and `{leeway}` (how far it may go) are filled in. A player can report someone else's build as a mess; the briefing tells Claude to treat the report as a claim to check, and every cleaning, the mod's or Claude's, can be undone.
 

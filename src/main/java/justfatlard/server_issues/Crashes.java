@@ -78,7 +78,7 @@ public final class Crashes {
 	}
 
 	private static int report(String message) {
-		int number = IssueLog.add("bug", REPORTED_BY, "", "", 0, 0, 0, "", message);
+		int number = IssueLog.add("bug", REPORTED_BY, "", "", 0, 0, 0, "", message, null);
 		Main.LOGGER.info("[{}] #{} bug from {}: {}", Main.MOD_ID, number, REPORTED_BY, message);
 		return number;
 	}

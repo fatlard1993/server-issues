@@ -33,8 +33,12 @@ public final class IssueLog {
 	/** The number the next report gets; counted from the file once, at start. */
 	private static int next = -1;
 
+	/**
+	 * {@code sentAs} is the command the player used when the report reads as another kind and was
+	 * filed as that instead (see {@link Routing}); null, and left out of the line, when it was not.
+	 */
 	public record Report(int number, String time, String kind, String player, String uuid,
-			String dimension, int x, int y, int z, String lookingAt, String message) {}
+			String dimension, int x, int y, int z, String lookingAt, String message, String sentAs) {}
 
 	public record Closing(int closes, String time, String by, String why) {}
 
@@ -51,9 +55,9 @@ public final class IssueLog {
 
 	/** Number it, stamp it and write it down. @return the number, or -1 if the file would not take it */
 	public static synchronized int add(String kind, String player, String uuid, String dimension,
-			int x, int y, int z, String lookingAt, String message) {
+			int x, int y, int z, String lookingAt, String message, String sentAs) {
 		if (next < 0) next = all().size() + 1;
-		Report report = new Report(next, now(), kind, player, uuid, dimension, x, y, z, lookingAt, message);
+		Report report = new Report(next, now(), kind, player, uuid, dimension, x, y, z, lookingAt, message, sentAs);
 		if (!append(report)) return -1;
 		return next++;
 	}

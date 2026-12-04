@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Generate Server Issues's mod menu icon: the vanilla book and quill.
+"""Generate Server Issues' mod menu icon: a report being written, a sheet of
+parchment with lines of ink on it and a quill at work on the last line.
+
+The sheet is vanilla's empty map, the quill its feather, both at the same
+scale; the ink is the map's own darkest brown. Cream on a dark ground is the
+highest contrast thing in the suite's palette, so it holds at the mod list's
+size where the old book and quill turned to mush.
 
 Pure stdlib PNG reader and writer (zlib + struct) so it runs without Pillow,
 the same script generated art approach as the rest of the suite. Deterministic:
 re-running produces identical bytes. Source pixels are read straight out of the
-vanilla Minecraft jar and scaled nearest neighbour, never smoothed.
+vanilla Minecraft jar (and the mod's own textures) and scaled nearest
+neighbour, never smoothed.
 
 Usage: python3 generate_icon.py [path/to/minecraft.jar]
 """
@@ -192,10 +199,86 @@ def scale(pixels, n):
     """Nearest neighbour only: these are pixel textures, never smooth them."""
     return [[px for px in row for _ in range(n)] for row in pixels for _ in range(n)]
 
+def shade(px, factor):
+    return (min(255, int(px[0] * factor)), min(255, int(px[1] * factor)),
+            min(255, int(px[2] * factor)), px[3])
+
+
+
+def mod_texture(name):
+    """Read one of the mod's own textures, under its assets/<id>/textures/."""
+    with open(os.path.join(HERE, "src/main/resources/assets/server-issues/textures/" + name), "rb") as f:
+        return decode_png(f.read())
+
+
+def paste(canvas, sprite, left, top):
+    """Lay a sprite on the canvas, its transparent pixels left out."""
+    for y, row in enumerate(sprite):
+        for x, px in enumerate(row):
+            if px[3] > 0 and 0 <= top + y < len(canvas) and 0 <= left + x < len(canvas[0]):
+                canvas[top + y][left + x] = px
+
+
+def crop(pixels, left, top, width, height):
+    return [row[left:left + width] for row in pixels[top:top + height]]
+
+
+def solid(width, height, colour):
+    return [[colour] * width for _ in range(height)]
+
+
+def outline(canvas, colour):
+    """A one pixel rim round everything opaque, so a shape holds its edge when
+    the mod menu draws the icon at 32px."""
+    h, w = len(canvas), len(canvas[0])
+    out = [row[:] for row in canvas]
+    for y in range(h):
+        for x in range(w):
+            if canvas[y][x][3]:
+                continue
+            if any(0 <= y + dy < h and 0 <= x + dx < w and canvas[y + dy][x + dx][3]
+                   for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                out[y][x] = colour
+    return out
+
+
+GROUND = (0x1D, 0x20, 0x27, 0xFF)
+RIM = (0x0B, 0x0B, 0x0E, 0xFF)
+
+# Written lines on the 16 pixel sheet: (row, first column, last column).
+LINES = ((4, 3, 12), (6, 3, 11), (8, 3, 12), (10, 3, 7))
+
 
 def build_icon():
-    """A book and quill: writing something down for somebody to read later, which is the whole mod."""
-    return scale(vanilla("item/writable_book.png"), 8)
+    sheet = vanilla("item/map.png")
+    darkest = min((px for row in sheet for px in row if px[3]), key=lambda p: sum(p[:3]))
+    ink = shade(darkest, 0.55)
+    sheet = [row[:] for row in sheet]
+    for y, x0, x1 in LINES:
+        for x in range(x0, x1 + 1):
+            sheet[y][x] = ink
+
+    canvas = solid(22, 22, CLEAR)
+    paste(canvas, sheet, 1, 2)
+    canvas = outline(canvas, RIM)
+    quill = outline(pad(vanilla("item/feather.png"), 1), RIM)
+    # Its nib (the feather's lower left tip) at the end of the short line.
+    paste(canvas, quill, 6, -1)
+
+    ground = solid(22, 22, GROUND)
+    paste(ground, canvas, 0, 0)
+    icon = solid(128, 128, GROUND)
+    # 21 x 6 = 126: one pixel of ground round it.
+    paste(icon, scale([row[:21] for row in ground[:21]], 6), 1, 1)
+    return icon
+
+
+def pad(sprite, n):
+    w = len(sprite[0]) + 2 * n
+    rows = [[CLEAR] * w for _ in range(n)]
+    rows += [[CLEAR] * n + row + [CLEAR] * n for row in sprite]
+    rows += [[CLEAR] * w for _ in range(n)]
+    return rows
 
 
 if __name__ == "__main__":

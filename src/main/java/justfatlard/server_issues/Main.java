@@ -49,7 +49,7 @@ public class Main implements ModInitializer {
 	public void onInitialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> register(dispatcher, registry));
 		Maintain.init();
-		Crashes.init();
+		// Crashes are looked for by DedicatedServer, on a dedicated server only.
 		LOGGER.info("[{}] Reports go to {}", MOD_ID, IssueLog.FILE.toAbsolutePath());
 	}
 

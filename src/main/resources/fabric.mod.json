@@ -13,6 +13,9 @@
 	"entrypoints": {
 		"main": [
 			"justfatlard.server_issues.Main"
+		],
+		"server": [
+			"justfatlard.server_issues.DedicatedServer"
 		]
 	},
 	"depends": {

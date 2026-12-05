@@ -3,6 +3,9 @@
     "Players tell the admins what went wrong, or what could be better, without leaving the game."
   ],
   "versions": {
+    "1.3.6": [
+      "A mod menu icon: a report being written, parchment with lines of ink and a quill at the last line."
+    ],
     "1.3.5": [
       "A report sent with the wrong command is filed as the kind it reads as."
     ],

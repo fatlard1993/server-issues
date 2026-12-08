@@ -6,15 +6,14 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import justfatlard.server_issues.maintain.Maintain;
 import justfatlard.server_issues.mess.Messes;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -26,6 +25,7 @@ import net.minecraft.world.phys.HitResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.minecraft.commands.CommandPermissionLevels;
 /**
  * {@code /bug}, {@code /idea} and {@code /mess}: something went wrong, could be better, or was left a
  * mess, said where it happened and kept for the admins. {@code /issues} reads the latest open ones back, and
@@ -47,36 +47,36 @@ public class Main implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
-		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> register(dispatcher, registry));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> register(dispatcher));
 		Maintain.init();
 		// Crashes are looked for by DedicatedServer, on a dedicated server only.
 		LOGGER.info("[{}] Reports go to {}", MOD_ID, IssueLog.FILE.toAbsolutePath());
 	}
 
-	private static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registry) {
+	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal(Routing.BUG)
-			.then(Commands.argument("what happened", StringArgumentType.greedyString())
+			.then(Commands.argument("what happened", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.BUG, "what happened"))));
 		dispatcher.register(Commands.literal(Routing.IDEA)
-			.then(Commands.argument("what you would like", StringArgumentType.greedyString())
+			.then(Commands.argument("what you would like", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.IDEA, "what you would like"))));
 		dispatcher.register(Commands.literal(Routing.MESS)
-			.then(Commands.argument("what is wrong here", StringArgumentType.greedyString())
+			.then(Commands.argument("what is wrong here", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.MESS, "what is wrong here"))));
 		dispatcher.register(Commands.literal("issues")
-			.requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.executes(context -> list(context.getSource(), SHOWN_BY_DEFAULT))
-			.then(Commands.argument("count", IntegerArgumentType.integer(1, 50))
-				.executes(context -> list(context.getSource(), IntegerArgumentType.getInteger(context, "count"))))
+			.then(Commands.argument("count", IntegerArgument.integer(1, 50))
+				.executes(context -> list(context.getSource(), IntegerArgument.getInteger(context, "count"))))
 			.then(Commands.literal("close")
-				.then(Commands.argument("number", IntegerArgumentType.integer(1))
+				.then(Commands.argument("number", IntegerArgument.integer(1))
 					.executes(context -> close(context, ""))
-					.then(Commands.argument("why", StringArgumentType.greedyString())
-						.executes(context -> close(context, StringArgumentType.getString(context, "why").trim())))))
+					.then(Commands.argument("why", StringArgument.greedyString())
+						.executes(context -> close(context, StringArgument.getString(context, "why").trim())))))
 			.then(Commands.literal("reopen")
-				.then(Commands.argument("number", IntegerArgumentType.integer(1))
+				.then(Commands.argument("number", IntegerArgument.integer(1))
 					.executes(Main::reopen)))
-			.then(Messes.clean(registry))
+			.then(Messes.clean())
 			.then(Messes.undo()));
 	}
 
@@ -140,7 +140,7 @@ public class Main implements ModInitializer {
 	}
 
 	private static String message(CommandContext<CommandSourceStack> context, String argument) {
-		String message = StringArgumentType.getString(context, argument).trim();
+		String message = StringArgument.getString(context, argument).trim();
 		return message.length() > LONGEST ? message.substring(0, LONGEST) : message;
 	}
 
@@ -175,7 +175,7 @@ public class Main implements ModInitializer {
 
 	private static int close(CommandContext<CommandSourceStack> context, String why) {
 		CommandSourceStack source = context.getSource();
-		int number = IntegerArgumentType.getInteger(context, "number");
+		int number = IntegerArgument.getInteger(context, "number");
 		if (why.length() > LONGEST) why = why.substring(0, LONGEST);
 		IssueLog.Change change = IssueLog.close(number, source.getTextName(), why);
 		if (change == IssueLog.Change.DONE) {
@@ -186,7 +186,7 @@ public class Main implements ModInitializer {
 
 	private static int reopen(CommandContext<CommandSourceStack> context) {
 		CommandSourceStack source = context.getSource();
-		int number = IntegerArgumentType.getInteger(context, "number");
+		int number = IntegerArgument.getInteger(context, "number");
 		IssueLog.Change change = IssueLog.reopen(number, source.getTextName());
 		if (change == IssueLog.Change.DONE) LOGGER.info("[{}] #{} reopened by {}", MOD_ID, number, source.getTextName());
 		return answer(source, number, change, "reopened", "is not closed");

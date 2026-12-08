@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import justfatlard.server_issues.IssueLog;
 import justfatlard.server_issues.Main;
@@ -25,10 +25,14 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 
+import com.mojang.brigadier.Command;
+import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 /**
  * {@code /maintain} and {@code /claude}: a maintainer starts or joins a Claude session in paude about
- * players' reports, and talks with it from chat. Only players named in the settings see the commands,
- * and they do nothing until the player unlocks them with their passphrase, once per visit.
+ * players' reports, and talks with it from chat. The commands refuse anyone not named in the settings,
+ * and do nothing until a named player unlocks them with their passphrase, once per visit.
  */
 public final class Maintain {
 	private Maintain() {}
@@ -47,25 +51,46 @@ public final class Maintain {
 	}
 
 	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-		dispatcher.register(Commands.literal("maintain")
-			.requires(Maintain::maintainer)
+		// 26.4's requires takes nothing but a permission level, so the maintainer check that kept these
+		// commands to the named players is made by each command instead.
+		dispatcher.register(maintainersOnly(Commands.literal("maintain")
 			.then(Commands.literal("unlock")
-				.then(Commands.argument("passphrase", StringArgumentType.greedyString())
+				.then(Commands.argument("passphrase", StringArgument.greedyString())
 					.executes(Maintain::unlock)))
 			.then(Commands.literal("start")
 				.executes(context -> start(context, ""))
-				.then(Commands.argument("reports", StringArgumentType.greedyString())
-					.executes(context -> start(context, StringArgumentType.getString(context, "reports")))))
+				.then(Commands.argument("reports", StringArgument.greedyString())
+					.executes(context -> start(context, StringArgument.getString(context, "reports")))))
 			.then(Commands.literal("sessions").executes(Maintain::sessions))
 			.then(Commands.literal("join")
-				.then(Commands.argument("session", StringArgumentType.word()).executes(Maintain::join)))
+				.then(Commands.argument("session", StringArgument.word()).executes(Maintain::join)))
 			.then(Commands.literal("leave").executes(Maintain::leave))
 			.then(Commands.literal("link").executes(Maintain::link))
 			.then(Commands.literal("answer")
-				.then(Commands.argument("key", StringArgumentType.word()).executes(Maintain::answer))));
-		dispatcher.register(Commands.literal("claude")
-			.requires(Maintain::maintainer)
-			.then(Commands.argument("message", StringArgumentType.greedyString()).executes(Maintain::say)));
+				.then(Commands.argument("key", StringArgument.word()).executes(Maintain::answer)))));
+		dispatcher.register(maintainersOnly(Commands.literal("claude")
+			.then(Commands.argument("message", StringArgument.greedyString()).executes(Maintain::say))));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> maintainersOnly(LiteralArgumentBuilder<CommandSourceStack> root) {
+		return (LiteralArgumentBuilder<CommandSourceStack>) gated(root.build());
+	}
+
+	/** This node and everything under it, each command refusing anyone who is not a maintainer. */
+	private static ArgumentBuilder<CommandSourceStack, ?> gated(CommandNode<CommandSourceStack> node) {
+		ArgumentBuilder<CommandSourceStack, ?> builder = node.createBuilder();
+		Command<CommandSourceStack> command = node.getCommand();
+		if (command != null) {
+			builder.executes(context -> {
+				if (!maintainer(context.getSource())) {
+					context.getSource().sendFailure(Component.literal("Only the server's maintainers can use this."));
+					return 0;
+				}
+				return command.run(context);
+			});
+		}
+		for (CommandNode<CommandSourceStack> child : node.getChildren()) builder.then(gated(child));
+		return builder;
 	}
 
 	private static boolean maintainer(CommandSourceStack source) {
@@ -78,7 +103,7 @@ public final class Maintain {
 		ServerPlayer player = context.getSource().getPlayer();
 		Settings settings = Settings.get();
 		if (player == null || settings == null) return 0;
-		switch (Desk.unlock(settings, player, StringArgumentType.getString(context, "passphrase"))) {
+		switch (Desk.unlock(settings, player, StringArgument.getString(context, "passphrase"))) {
 			case WRONG -> {
 				context.getSource().sendFailure(Component.literal("That is not the passphrase."));
 				return 0;
@@ -180,7 +205,7 @@ public final class Maintain {
 	private static int join(CommandContext<CommandSourceStack> context) {
 		ServerPlayer player = unlockedPlayer(context);
 		if (player == null) return 0;
-		Optional<Desk.Started> found = Desk.find(StringArgumentType.getString(context, "session"));
+		Optional<Desk.Started> found = Desk.find(StringArgument.getString(context, "session"));
 		if (found.isEmpty()) {
 			context.getSource().sendFailure(Component.literal("No one session starts with that. /maintain sessions lists them."));
 			return 0;
@@ -227,7 +252,7 @@ public final class Maintain {
 		ServerPlayer player = seatedPlayer(context);
 		if (player == null) return 0;
 		Paude.Asking asking = Desk.askingOf(player.getUUID());
-		String key = StringArgumentType.getString(context, "key");
+		String key = StringArgument.getString(context, "key");
 		if (asking == null || asking.options().stream().noneMatch(option -> option.key().equals(key))) {
 			context.getSource().sendFailure(Component.literal("Claude is not asking that now."));
 			return 0;
@@ -243,7 +268,7 @@ public final class Maintain {
 	private static int say(CommandContext<CommandSourceStack> context) {
 		ServerPlayer player = seatedPlayer(context);
 		if (player == null) return 0;
-		String message = StringArgumentType.getString(context, "message").trim();
+		String message = StringArgument.getString(context, "message").trim();
 		String name = player.getGameProfile().name();
 		context.getSource().sendSuccess(() -> Component.literal("> " + message).withStyle(ChatFormatting.GRAY), false);
 		Paude.prompt(Settings.get(), Desk.currentSession(player.getUUID()), name + ": " + message)

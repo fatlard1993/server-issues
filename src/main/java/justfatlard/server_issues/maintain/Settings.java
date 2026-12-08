@@ -19,7 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /**
  * {@code config/server-issues.json}: which paude to reach and who may use it. Without a {@code paude}
  * section the whole maintainer side stays off. Read again whenever the file changes, so adding a
- * maintainer needs no restart (they rejoin to see the commands).
+ * maintainer needs no restart.
  */
 public record Settings(URI url, String token, Path tokenFile, String project, String browserUrl,
 		Map<String, String> passphrases) {

@@ -14,7 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -23,7 +23,6 @@ import justfatlard.server_issues.Main;
 import justfatlard.server_issues.maintain.MessSession;
 import justfatlard.server_issues.maintain.Settings;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.blocks.BlockPredicateArgument;
@@ -129,25 +128,25 @@ public final class Messes {
 		return reply.toString();
 	}
 
-	public static LiteralArgumentBuilder<CommandSourceStack> clean(CommandBuildContext registry) {
+	public static LiteralArgumentBuilder<CommandSourceStack> clean() {
 		return Commands.literal("clean")
-			.then(Commands.argument("number", IntegerArgumentType.integer(1))
+			.then(Commands.argument("number", IntegerArgument.integer(1))
 				.then(Commands.argument("from", BlockPosArgument.blockPos())
 					.then(Commands.argument("to", BlockPosArgument.blockPos())
 						.executes(context -> clean(context, null))
-						.then(Commands.argument("block", BlockPredicateArgument.blockPredicate(registry))
+						.then(Commands.argument("block", BlockPredicateArgument.blockPredicate())
 							.executes(context -> clean(context, BlockPredicateArgument.getBlockPredicate(context, "block")))))));
 	}
 
 	public static LiteralArgumentBuilder<CommandSourceStack> undo() {
 		return Commands.literal("undo")
-			.then(Commands.argument("number", IntegerArgumentType.integer(1))
+			.then(Commands.argument("number", IntegerArgument.integer(1))
 				.executes(Messes::undo));
 	}
 
 	private static int clean(CommandContext<CommandSourceStack> context, Predicate<BlockInWorld> only) throws CommandSyntaxException {
 		CommandSourceStack source = context.getSource();
-		int number = IntegerArgumentType.getInteger(context, "number");
+		int number = IntegerArgument.getInteger(context, "number");
 		Optional<ServerLevel> level = levelOf(source, number);
 		if (level.isEmpty()) return 0;
 		BlockPos from = BlockPosArgument.getLoadedBlockPos(context, level.get(), "from");
@@ -176,7 +175,7 @@ public final class Messes {
 
 	private static int undo(CommandContext<CommandSourceStack> context) {
 		CommandSourceStack source = context.getSource();
-		int number = IntegerArgumentType.getInteger(context, "number");
+		int number = IntegerArgument.getInteger(context, "number");
 		Optional<ServerLevel> level = levelOf(source, number);
 		if (level.isEmpty()) return 0;
 		Cleanup.Undone undone = Cleanup.undo(level.get(), number, source.getTextName());

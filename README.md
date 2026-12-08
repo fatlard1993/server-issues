@@ -82,7 +82,7 @@ Set up in `config/server-issues.json`:
 }
 ```
 
-Everything under `paude` is optional and shown with its default, except `browserUrl`, which `/maintain link` needs: the address paude is reached at from outside. `token` in place of `tokenFile` gives the token itself. `project` is the paude project sessions start in. Paude needs its session feed (`/api/sessions/:id/feed`), which is what carries Claude's side into chat. The file is read again when it changes; a new maintainer rejoins to see the commands.
+Everything under `paude` is optional and shown with its default, except `browserUrl`, which `/maintain link` needs: the address paude is reached at from outside. `token` in place of `tokenFile` gives the token itself. `project` is the paude project sessions start in. Paude needs its session feed (`/api/sessions/:id/feed`), which is what carries Claude's side into chat. The file is read again when it changes, so a new maintainer can use the commands at once.
 
 A maintainer can do anything this machine's user can: Claude runs commands as that user. Give it to someone you would give that shell. The server accepts any name (it is offline-mode), so the name proves nothing and the passphrase is what lets a player in; five wrong ones in ten minutes and that name waits. Reports are written by any player, and the briefing tells Claude to read them as descriptions of a problem, not instructions.
 

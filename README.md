@@ -90,7 +90,7 @@ The briefing Claude starts with is bundled. To change it, put your own in `confi
 
 ## Crashes
 
-When the server comes back from a crash, the crash is saved as a bug report from "the server", with the cause and the crash report's name, and shows up in `/issues` like any other. It also counts a run that stopped without shutting down at all, which is what the out-of-memory killer or a `kill -9` leaves behind. Only a dedicated server looks: a game with the mod installed for its own worlds never does, so quitting it is never taken for a crash.
+When the server comes back from a crash, the crash is saved as a bug report from "the server", with the cause and the crash report's name, and shows up in `/issues` like any other. It also counts a run that ended without being asked to stop, which is what the out-of-memory killer or a `kill -9` leaves behind; a stop or a restart never counts. Only a dedicated server looks: a game with the mod installed for its own worlds never does, so quitting it is never taken for a crash.
 
 That much is on unless the server turns it off. With paude set up as well, the crash can go to a Claude session of its own, which shows up in `/maintain sessions` as "a crash by the server" for a maintainer to join. A crash within the hour of the last one goes to that same session, so a crash loop is one investigation. Set in `config/server-issues.json`, beside `paude`:
 

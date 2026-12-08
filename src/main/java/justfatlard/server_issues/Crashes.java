@@ -12,14 +12,13 @@ import java.util.stream.Stream;
 import com.google.gson.Gson;
 import justfatlard.server_issues.maintain.CrashSession;
 import justfatlard.server_issues.maintain.Settings;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * A crash written down as a bug report, and with paude set up, handed to a Claude session. A dying
  * server cannot be trusted to say so, and systemd starts it again seconds later, so this looks as the
  * mod loads, before the world does: crash reports written during the run before, and whether that run
- * shut down at all, which a soft crash does and a hard death (out of memory, killed) does not.
+ * was asked to stop at all, which a soft crash or a restart is and a hard death (out of memory, killed) is not.
  */
 public final class Crashes {
 	private Crashes() {}
@@ -31,11 +30,16 @@ public final class Crashes {
 	private static final String REPORTED_BY = "the server";
 	private static final int LONGEST_CAUSE = 160;
 
-	/** {@code stopped} stays null until the run shuts down. */
+	/**
+	 * {@code stopped} stays null until the JVM begins to shut down: its shutdown hooks run on a stop,
+	 * a restart's SIGTERM or an exit, and never on a SIGKILL, the out-of-memory killer, or the JVM
+	 * dying. Fabric's server-stopped event comes only after every world has saved, and a restart does
+	 * not always get that far.
+	 */
 	private record Run(String started, String stopped) {}
 
 	static void init() {
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> stopped());
+		Runtime.getRuntime().addShutdownHook(new Thread(Crashes::stopped, Main.MOD_ID + " run stopped"));
 		Settings.OnCrash onCrash = Settings.onCrash();
 		if (onCrash == Settings.OnCrash.OFF) {
 			forget();

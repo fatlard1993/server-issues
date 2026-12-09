@@ -50,7 +50,7 @@ public final class Scan {
 	private static final List<TagKey<Block>> FIRE_KEEPERS = List.of(BlockTags.INFINIBURN_OVERWORLD,
 		BlockTags.INFINIBURN_NETHER, BlockTags.INFINIBURN_END, BlockTags.SOUL_FIRE_BASE_BLOCKS);
 	private static final List<String> NATURAL_WORDS = List.of("mushroom_block", "mushroom_stem", "bamboo", "cactus",
-		"sugar_cane", "dripstone", "kelp", "chorus", "vine", "basalt", "amethyst", "coral", "sculk");
+		"sugar_cane", "dripstone", "kelp", "chorus", "vine", "basalt", "amethyst", "ice_crystal", "coral", "sculk");
 	private static final Pattern PILLAR_WORDS = Pattern.compile("\\b(pillars?|towers?|towering|poles?|columns?)\\b");
 
 	/** The box read, where its corner sits in the world, and the state behind each trait. */
@@ -149,7 +149,8 @@ public final class Scan {
 		boolean fire = state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE);
 		boolean marker = state.hasBlockEntity() || MARKER_TAGS.stream().anyMatch(state::is)
 			|| MARKER_WORDS.stream().anyMatch(id::contains);
-		boolean natural = state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || NATURAL_WORDS.stream().anyMatch(id::contains);
+		boolean natural = state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.SPELEOTHEMS)
+			|| NATURAL_WORDS.stream().anyMatch(id::contains);
 		boolean open = state.isAir() || state.canBeReplaced() || state.getCollisionShape(level, at).isEmpty();
 		return new Trait(id, state.getBlock().getName().getString().toLowerCase(Locale.ROOT), open, fluid,
 			fluid != Trait.Fluid.NONE && fluidState.isSource(), JUNK.contains(state.getBlock()), state.is(Blocks.TNT), fire,

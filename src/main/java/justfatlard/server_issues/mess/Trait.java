@@ -8,7 +8,7 @@ package justfatlard.server_issues.mess;
  * @param junk carried in bulk and dropped carelessly: dirt, cobblestone, netherrack, sand, gravel, webs
  * @param keepsFire fire on top of it burns for good and is meant to: netherrack, magma, soul soil
  * @param marker only a builder puts it there: a door, a bed, stairs, a torch, anything holding contents
- * @param natural grows or generates in shapes that look placed: trees, cactus, bamboo, dripstone
+ * @param natural grows or generates in shapes that look placed: trees, cactus, bamboo, dripstone, icicles, ice crystals
  * @param foreign far commoner here than in the ground around, so it was brought
  * @param named the reporter's words name it
  */

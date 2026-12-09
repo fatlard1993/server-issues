@@ -10,7 +10,8 @@
 		"fabric-client-gametest": [
 			"justfatlard.server_issues.gametest.SmokeTest",
 			"justfatlard.server_issues.gametest.ReportRouting",
-			"justfatlard.server_issues.gametest.ClientsWatchNoCrashes"
+			"justfatlard.server_issues.gametest.ClientsWatchNoCrashes",
+			"justfatlard.server_issues.gametest.IceCaveFormations"
 		]
 	},
 	"depends": {

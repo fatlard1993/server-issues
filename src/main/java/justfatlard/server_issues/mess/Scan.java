@@ -147,7 +147,8 @@ public final class Scan {
 			: fluidState.is(FluidTags.LAVA) ? Trait.Fluid.LAVA
 			: fluidState.is(FluidTags.WATER) ? Trait.Fluid.WATER : Trait.Fluid.NONE;
 		boolean fire = state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE);
-		boolean marker = state.hasBlockEntity() || MARKER_TAGS.stream().anyMatch(state::is)
+		boolean ground = state.is(BlockTags.DIRT);
+		boolean marker = state.hasBlockEntity() || !ground && MARKER_TAGS.stream().anyMatch(state::is)
 			|| MARKER_WORDS.stream().anyMatch(id::contains);
 		boolean natural = state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.SPELEOTHEMS)
 			|| NATURAL_WORDS.stream().anyMatch(id::contains);

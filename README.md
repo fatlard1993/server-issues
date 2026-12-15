@@ -5,16 +5,12 @@ Players tell the admins what went wrong, or what could be better, from inside th
 - `/bug <what happened>` - something is broken.
 - `/idea <what you would like>` - a change or a new thing.
 - `/mess <what is wrong here>` - grief or a mess, reported standing at it; the mod cleans what it can tell is mess on its own (see [Messes](#messes)).
-- `/issues [count]` - ops read back the latest open reports (five unless told, up to 50).
-- `/issues close <number> [why]`, `/issues reopen <number>` - ops mark a report dealt with, or not after all.
 
-A report sent with the wrong one of the three is filed as the one it reads as, and the player is told so: `/mess i lost my dogs when i teleported` goes in as a bug, `/bug someone griefed my house` as a mess (scanned and cleaned like any other). It moves only when nothing in it speaks for the command it was sent with and its words point one way; anything less clear stays where it was sent. A moved report keeps the command it came in with as `"sentAs"`. A mess the server cannot take (mess reports `off`, or sent from the console) goes in as a bug.
+A report sent with the wrong one of the three is filed as the one it reads as, and the player is told so: `/mess i lost my dogs when i teleported` goes in as a bug, `/bug someone griefed my house` as a mess (scanned and cleaned like any other). It moves only when nothing in it speaks for the command it was sent with and its words point one way; anything less clear stays where it was sent.
 
-Each report is saved with the time it was sent, who sent it, where they were standing and the block they were looking at, one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`), so the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
+Each report is saved with the time it was sent, who sent it, where they were standing and the block they were looking at.
 
 A player can send one every few seconds at most, and a report is as long as a chat message can be.
-
-Server-side only; works with vanilla clients.
 
 ## Messes
 
@@ -28,7 +24,26 @@ Server-side only; works with vanilla clients.
 
 It cleans a match only when nothing about it says a builder meant it: a door, bed, stairs, slab, fence, torch, glass or anything holding contents within two blocks keeps it, and so does being a tree, cactus, bamboo, dripstone, an icicle or ice crystal and other things that grow in shapes that look placed. A block the player names (`/mess someone covered my field in sand`) counts as out of place even where it is common, but alone only cleans specks of a few blocks. One report cleans 4096 blocks at most. The player hears what was cleaned and what was left for a closer look.
 
-Whatever looks wrong but might be someone's work is left alone and written down. Holes dug or blown in a build cannot be put back from a report, since nothing remembers what stood there. Each mess report gets an account in `server-issues-messes/<number>.md` in the server's folder: the blocks around and how common each is further out, what was cleaned and what was left with their coordinates, and a map from above.
+Whatever looks wrong but might be someone's work is left alone and written down. Holes dug or blown in a build cannot be put back from a report, since nothing remembers what stood there. An op can clean the rest by hand, and put back anything cleaned by mistake.
+
+A player can send one mess report a minute.
+
+## For server owners
+
+Server-side only; works with vanilla clients.
+
+### Reports
+
+- `/issues [count]` - ops read back the latest open reports (five unless told, up to 50).
+- `/issues close <number> [why]`, `/issues reopen <number>` - ops mark a report dealt with, or not after all.
+
+A misfiled report that moved keeps the command it came in with as `"sentAs"`. A mess the server cannot take (mess reports `off`, or sent from the console) goes in as a bug.
+
+Reports are kept one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`), so the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
+
+### Messes
+
+Each mess report gets an account in `server-issues-messes/<number>.md` in the server's folder: the blocks around and how common each is further out, what was cleaned and what was left with their coordinates, and a map from above.
 
 Ops clean the rest by hand, and take back any cleaning:
 
@@ -37,7 +52,7 @@ Ops clean the rest by hand, and take back any cleaning:
 
 Every block cleaned is written to `server-issues-messes/<number>.jsonl` before it goes. Blocks holding anything (chests, signs, furnaces) are never cleaned, so what is written down is all there was.
 
-A player can send one mess report a minute. Set in `config/server-issues.json`, beside `onCrash`:
+Mess reports are set in `config/server-issues.json`, beside `onCrash`:
 
 ```json
 {
@@ -53,7 +68,7 @@ A player can send one mess report a minute. Set in `config/server-issues.json`, 
 
 Mess reports within the hour of a mess session's start go to that same session, so a griefing spree is one cleanup, and players cannot start sessions faster than one an hour. The session shows up in `/maintain sessions` as "a mess" by the player who reported it. Its briefing can be replaced like the others, in `config/server-issues-mess-briefing.md`; `{server}`, `{mess}` (the report and where its account is) and `{leeway}` (how far it may go) are filled in. A player can report someone else's build as a mess; the briefing tells Claude to treat the report as a claim to check, and every cleaning, the mod's or Claude's, can be undone.
 
-## Maintainers
+### Maintainers
 
 Optional, and off unless the server sets it up: named players can work through reports with Claude from inside the game. Each one starts or joins a Claude Code session in [paude](https://github.com/fatlard1993/paude), on the same machine as the server, that starts out knowing its job: the reports it is about, where the logs are, how the mod suite builds, and how to stage and swap a fix without breaking the running server. Claude reads up, says in chat what it thinks is wrong, and waits to be told to go.
 
@@ -77,7 +92,7 @@ Set up in `config/server-issues.json`:
 		"browserUrl": "https://203.0.113.7"
 	},
 	"maintainers": {
-		"fatlard1993": "a passphrase of twelve characters or more"
+		"Steve": "a passphrase of twelve characters or more"
 	}
 }
 ```
@@ -88,7 +103,7 @@ A maintainer can do anything this machine's user can: Claude runs commands as th
 
 The briefing Claude starts with is bundled. To change it, put your own in `config/server-issues-briefing.md`; `{maintainer}`, `{server}` (the server's folder) and `{reports}` are filled in. Sessions started from the game are listed in `server-issues-sessions.json` in the server's folder, with where each maintainer sits.
 
-## Crashes
+### Crashes
 
 When the server comes back from a crash, the crash is saved as a bug report from "the server", with the cause and the crash report's name, and shows up in `/issues` like any other. It also counts a run that ended without being asked to stop, which is what the out-of-memory killer or a `kill -9` leaves behind; a stop or a restart never counts. Only a dedicated server looks: a game with the mod installed for its own worlds never does, so quitting it is never taken for a crash.
 
@@ -107,10 +122,10 @@ That much is on unless the server turns it off. With paude set up as well, the c
 
 The mod looks when it loads, before the world does, since a dying server cannot be trusted to say so and systemd starts it again moments later. So a server that crashes while loading the world is still caught, and one that fails before the mod loads at all is not. If Claude stops to ask a permission with nobody there, it waits until a maintainer answers. The crash session's briefing can be replaced like the other, in `config/server-issues-crash-briefing.md`; `{server}`, `{crash}` (what happened, with the report numbers) and `{leeway}` (how far it may go) are filled in. How the last run ended is kept in `server-issues-run.json` in the server's folder.
 
-## Development
+### Development
 
 Installing is in [DEVELOPMENT.md](DEVELOPMENT.md).
 
-## License
+### License
 
 MIT, see [LICENSE](LICENSE).

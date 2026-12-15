@@ -15,7 +15,6 @@
       "Runs on Minecraft 26.4, and builds against Fabric API 0.169.2 and Loader 0.20.1, the suite's pin; /maintain and /claude now show for every player and refuse anyone who is not a maintainer, since 26.4 commands can only hide behind fixed permission levels."
     ],
     "1.3.7": [
-      "Builds against Fabric API 0.168.0 and Loader 0.20.1, the suite's pin.",
       "Only a dedicated server watches for crashes, so quitting a game from the title screen is no longer reported at the next launch as a server that was killed."
     ],
     "1.3.6": [
@@ -27,9 +26,6 @@
     "1.3.4": [
       "A maintainer session waits for a fix to reach the index where the server actually reads it, instead of a stale listing that never showed the new release."
     ],
-    "1.3.3": [
-      "Describes itself in one short line of what it adds."
-    ],
     "1.3.2": [
       "Blocks touching only at a corner hold each other up, so the edges of diagonal builds are no longer flagged as floating."
     ],
@@ -40,9 +36,6 @@
       "/mess reports grief or a mess where the player stands, and the mod cleans the pillars, splotches, floating clumps, spills, fire and TNT it can tell are mess.",
       "Ops clean the rest with /issues clean, and /issues undo puts any cleaning back.",
       "With paude set up and onMess on investigate or fix, a Claude session takes what the mod left."
-    ],
-    "1.2.3": [
-      "Drop changelog notes for changes nothing in the game shows."
     ],
     "1.2.2": [
       "Ops close a report, or reopen it, and /issues lists only the open ones."

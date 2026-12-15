@@ -2,9 +2,9 @@
 
 Players tell the admins what went wrong, or what could be better, from inside the game.
 
-- `/bug <what happened>` - something is broken.
-- `/idea <what you would like>` - a change or a new thing.
-- `/mess <what is wrong here>` - grief or a mess, reported standing at it; the mod cleans what it can tell is mess on its own (see [Messes](#messes)).
+- `/bug <what happened>`: something is broken.
+- `/idea <what you would like>`: a change or a new thing.
+- `/mess <what is wrong here>`: grief or a mess, reported standing at it; the mod cleans what it can tell is mess on its own (see [Messes](#messes)).
 
 A report sent with the wrong one of the three is filed as the one it reads as, and the player is told so: `/mess i lost my dogs when i teleported` goes in as a bug, `/bug someone griefed my house` as a mess (scanned and cleaned like any other). It moves only when nothing in it speaks for the command it was sent with and its words point one way; anything less clear stays where it was sent.
 
@@ -34,8 +34,8 @@ Server-side only; works with vanilla clients.
 
 ### Reports
 
-- `/issues [count]` - ops read back the latest open reports (five unless told, up to 50).
-- `/issues close <number> [why]`, `/issues reopen <number>` - ops mark a report dealt with, or not after all.
+- `/issues [count]`: ops read back the latest open reports (five unless told, up to 50).
+- `/issues close <number> [why]`, `/issues reopen <number>`: ops mark a report dealt with, or not after all.
 
 A misfiled report that moved keeps the command it came in with as `"sentAs"`. A mess the server cannot take (mess reports `off`, or sent from the console) goes in as a bug.
 
@@ -47,8 +47,8 @@ Each mess report gets an account in `server-issues-messes/<number>.md` in the se
 
 Ops clean the rest by hand, and take back any cleaning:
 
-- `/issues clean <number> <from> <to> [block]` - clears a box, or only the blocks matching (`minecraft:netherrack`, `#minecraft:logs`), up to 32768 blocks, in the dimension the report was made in.
-- `/issues undo <number>` - puts back everything cleaned for that report since its last undo, the mod's own cleaning too, wherever the spot is still empty.
+- `/issues clean <number> <from> <to> [block]`: clears a box, or only the blocks matching (`minecraft:netherrack`, `#minecraft:logs`), up to 32768 blocks, in the dimension the report was made in.
+- `/issues undo <number>`: puts back everything cleaned for that report since its last undo, the mod's own cleaning too, wherever the spot is still empty.
 
 Every block cleaned is written to `server-issues-messes/<number>.jsonl` before it goes. Blocks holding anything (chests, signs, furnaces) are never cleaned, so what is written down is all there was.
 
@@ -60,11 +60,11 @@ Mess reports are set in `config/server-issues.json`, beside `onCrash`:
 }
 ```
 
-- `clean`, or left out - the report, and the cleaning the mod can do on its own. Without paude, `investigate` and `fix` do this too.
-- `investigate` - when something was left, or nothing was found, a Claude session reads the account and the logs and says what it would clean, and cleans nothing until a maintainer joins and says go.
-- `fix` - the same, and Claude cleans what is plainly mess with `/issues clean`, which is written down and can be undone like the rest. It leaves anything near a build, or larger than a few hundred blocks, for a maintainer.
-- `report` - the report and its account, with nothing cleaned.
-- `off` - no mess reports; `/mess` goes in as a bug.
+- `clean`, or left out: the report, and the cleaning the mod can do on its own. Without paude, `investigate` and `fix` do this too.
+- `investigate`: when something was left, or nothing was found, a Claude session reads the account and the logs and says what it would clean, and cleans nothing until a maintainer joins and says go.
+- `fix`: the same, and Claude cleans what is plainly mess with `/issues clean`, which is written down and can be undone like the rest. It leaves anything near a build, or larger than a few hundred blocks, for a maintainer.
+- `report`: the report and its account, with nothing cleaned.
+- `off`: no mess reports; `/mess` goes in as a bug.
 
 Mess reports within the hour of a mess session's start go to that same session, so a griefing spree is one cleanup, and players cannot start sessions faster than one an hour. The session shows up in `/maintain sessions` as "a mess" by the player who reported it. Its briefing can be replaced like the others, in `config/server-issues-mess-briefing.md`; `{server}`, `{mess}` (the report and where its account is) and `{leeway}` (how far it may go) are filled in. A player can report someone else's build as a mess; the briefing tells Claude to treat the report as a claim to check, and every cleaning, the mod's or Claude's, can be undone.
 
@@ -72,11 +72,11 @@ Mess reports within the hour of a mess session's start go to that same session, 
 
 Optional, and off unless the server sets it up: named players can work through reports with Claude from inside the game. Each one starts or joins a Claude Code session in [paude](https://github.com/fatlard1993/paude), on the same machine as the server, that starts out knowing its job: the reports it is about, where the logs are, how the mod suite builds, and how to stage and swap a fix without breaking the running server. Claude reads up, says in chat what it thinks is wrong, and waits to be told to go.
 
-- `/maintain unlock <passphrase>` - once per visit, before anything else.
-- `/maintain start [report numbers]` - a new session about those reports (`/maintain start 12 14`), or about whatever you then say.
-- `/claude <message>` - talk to the session you are at. Its replies come back in chat, with a grey line for each command it runs or file it changes; long replies are cut short.
-- `/maintain sessions`, `/maintain join <id>`, `/maintain leave` - the sessions started from the game, and moving between them. A session keeps running in paude while nobody is at it.
-- `/maintain link` - a link that opens the session in a browser, with everything in it, good for a day.
+- `/maintain unlock <passphrase>`: once per visit, before anything else.
+- `/maintain start [report numbers]`: a new session about those reports (`/maintain start 12 14`), or about whatever you then say.
+- `/claude <message>`: talk to the session you are at. Its replies come back in chat, with a grey line for each command it runs or file it changes; long replies are cut short.
+- `/maintain sessions`, `/maintain join <id>`, `/maintain leave`: the sessions started from the game, and moving between them. A session keeps running in paude while nobody is at it.
+- `/maintain link`: a link that opens the session in a browser, with everything in it, good for a day.
 - When Claude asks something (a permission, a choice), its options show in chat to click.
 
 A fix goes out when the maintainer says so: the swap restarts the server and disconnects everyone. Coming back and unlocking again puts the maintainer back at their session, with what Claude said while they were gone.
@@ -115,10 +115,10 @@ That much is on unless the server turns it off. With paude set up as well, the c
 }
 ```
 
-- `report`, or left out - only the bug report. Without paude, `investigate` and `fix` do this too.
-- `investigate` - Claude reads the crash report, the logs and what changed, says what it found, and changes nothing until a maintainer joins and says go.
-- `fix` - when the cause is plain, lies in one mod of the suite and the fix is small, Claude makes it, stages it, warns any players and restarts the server with it, without waiting for anyone. It restarts for a fix once; anything less sure, it only says what it found.
-- `off` - nothing.
+- `report`, or left out: only the bug report. Without paude, `investigate` and `fix` do this too.
+- `investigate`: Claude reads the crash report, the logs and what changed, says what it found, and changes nothing until a maintainer joins and says go.
+- `fix`: when the cause is plain, lies in one mod of the suite and the fix is small, Claude makes it, stages it, warns any players and restarts the server with it, without waiting for anyone. It restarts for a fix once; anything less sure, it only says what it found.
+- `off`: nothing.
 
 The mod looks when it loads, before the world does, since a dying server cannot be trusted to say so and systemd starts it again moments later. So a server that crashes while loading the world is still caught, and one that fails before the mod loads at all is not. If Claude stops to ask a permission with nobody there, it waits until a maintainer answers. The crash session's briefing can be replaced like the other, in `config/server-issues-crash-briefing.md`; `{server}`, `{crash}` (what happened, with the report numbers) and `{leeway}` (how far it may go) are filled in. How the last run ended is kept in `server-issues-run.json` in the server's folder.
 

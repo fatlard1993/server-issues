@@ -24,6 +24,12 @@
 		"minecraft": "${minecraftDependency}",
 		"java": ">=25"
 	},
+	"suggests": {
+		"pandorical": ">=15.0.0"
+	},
+	"breaks": {
+		"pandorical": "<15.0.0"
+	},
 	"contact": {
 		"homepage": "https://github.com/fatlard1993/server-issues",
 		"sources": "https://github.com/fatlard1993/server-issues",

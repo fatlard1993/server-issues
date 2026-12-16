@@ -6,7 +6,7 @@ Players tell the admins what went wrong, or what could be better, from inside th
 - `/idea <what you would like>`: a change or a new thing.
 - `/mess <what is wrong here>`: grief or a mess, reported standing at it; the mod cleans what it can tell is mess on its own (see [Messes](#messes)).
 
-Any of the three with nothing after it opens a box to write the report in, with a Send button, so a report never needs typing out as a command: a controller's on-screen keyboard types into the box.
+Any of the three with nothing after it opens a box to write the report in, with a Send button, so a report never needs typing out as a command: a controller's on-screen keyboard types into the box. On a server with [Pandorical](https://github.com/fatlard1993/pandorical), the action menus (J, or up on a controller's d-pad) have a **Report** menu whose **Bug**, **Idea** and **Mess** buttons open the same box.
 
 A report sent with the wrong one of the three is filed as the one it reads as, and the player is told so: `/mess i lost my dogs when i teleported` goes in as a bug, `/bug someone griefed my house` as a mess (scanned and cleaned like any other). It moves only when nothing in it speaks for the command it was sent with and its words point one way; anything less clear stays where it was sent.
 
@@ -32,7 +32,7 @@ A player can send one mess report a minute.
 
 ## For server owners
 
-Server-side only; works with vanilla clients.
+Server-side only; works with vanilla clients. Pandorical is optional: with it on the server, players get the Report menu.
 
 ### Reports
 

@@ -49,6 +49,11 @@ public class Main implements ModInitializer {
 	public void onInitialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> register(dispatcher));
 		Maintain.init();
+		// The reports as menu buttons, where there are menus. The mod needs nothing on the server
+		// but itself, so the class that names Pandorical's types loads only when it is there.
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("pandorical")) {
+			justfatlard.server_issues.integration.ReportMenu.register();
+		}
 		// Crashes are looked for by DedicatedServer, on a dedicated server only.
 		LOGGER.info("[{}] Reports go to {}", MOD_ID, IssueLog.FILE.toAbsolutePath());
 	}

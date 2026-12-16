@@ -38,7 +38,7 @@ public class Main implements ModInitializer {
 	/** A report every few seconds at most, per player, so a held key does not fill the file. */
 	private static final long COOLDOWN_MILLIS = 5_000;
 	/** Chat's own limit: nothing longer can be typed anyway. */
-	private static final int LONGEST = 256;
+	static final int LONGEST = 256;
 	/** How far a player's eyes reach for "what were you looking at". */
 	private static final double LOOK_REACH = 8.0;
 	private static final int SHOWN_BY_DEFAULT = 5;
@@ -54,13 +54,18 @@ public class Main implements ModInitializer {
 	}
 
 	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		// Each with nothing after it opens a box to write the report in, for a player who cannot type
+		// a command: a menu button, or a pad.
 		dispatcher.register(Commands.literal(Routing.BUG)
+			.executes(context -> ReportForm.open(context.getSource(), Routing.BUG))
 			.then(Commands.argument("what happened", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.BUG, "what happened"))));
 		dispatcher.register(Commands.literal(Routing.IDEA)
+			.executes(context -> ReportForm.open(context.getSource(), Routing.IDEA))
 			.then(Commands.argument("what you would like", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.IDEA, "what you would like"))));
 		dispatcher.register(Commands.literal(Routing.MESS)
+			.executes(context -> ReportForm.open(context.getSource(), Routing.MESS))
 			.then(Commands.argument("what is wrong here", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.MESS, "what is wrong here"))));
 		dispatcher.register(Commands.literal("issues")

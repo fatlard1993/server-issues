@@ -5,6 +5,10 @@
   ],
   "group": "Together",
   "versions": {
+    "1.3.13": [
+      "/bug, /idea and /mess with nothing after them open a box to write the report in, with a Send button, so a report never has to be typed as a command.",
+      "On a server with Pandorical, the action menus have a Report menu whose Bug, Idea and Mess buttons open the box to write one in."
+    ],
     "1.3.11": [
       "/mess no longer takes dirt and grass slabs for part of a build, so a pillar on slab-covered ground can be cleaned."
     ],

@@ -34,7 +34,7 @@ A player can send one mess report a minute.
 
 ## For server owners
 
-Server-side only; works with vanilla clients. Pandorical is optional: with it on the server, players get the Report menu.
+Server-side only, beside [Fabric API](https://modrinth.com/mod/fabric-api); works with vanilla clients. Pandorical is optional: with it on the server, players get the Report menu.
 
 ### Reports
 
@@ -43,7 +43,7 @@ Server-side only; works with vanilla clients. Pandorical is optional: with it on
 
 A misfiled report that moved keeps the command it came in with as `"sentAs"`. A mess the server cannot take (mess reports `off`, or sent from the console) goes in as a bug.
 
-Reports are kept one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`), so the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
+Reports are kept one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`): the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
 
 ### Messes
 
@@ -64,7 +64,7 @@ Mess reports are set in `config/server-issues.json`, beside `onCrash`:
 }
 ```
 
-- `clean`, or left out: the report, and the cleaning the mod can do on its own. Without paude, `investigate` and `fix` do this too.
+- `clean`, or left out: the report, and the cleaning the mod can do on its own. Without [paude](https://github.com/fatlard1993/paude) set up (see [Maintainers](#maintainers)), `investigate` and `fix` do this too.
 - `investigate`: when something was left, or nothing was found, a Claude session reads the account and the logs and says what it would clean, and cleans nothing until a maintainer joins and says go.
 - `fix`: the same, and Claude cleans what is plainly mess with `/issues clean`, which is written down and can be undone like the rest. It leaves anything near a build, or larger than a few hundred blocks, for a maintainer.
 - `report`: the report and its account, with nothing cleaned.

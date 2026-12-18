@@ -13,7 +13,8 @@
 			"justfatlard.server_issues.gametest.ClientsWatchNoCrashes",
 			"justfatlard.server_issues.gametest.IceCaveFormations",
 			"justfatlard.server_issues.gametest.ReportBox",
-			"justfatlard.server_issues.gametest.ReportFromMenu"
+			"justfatlard.server_issues.gametest.ReportFromMenu",
+			"justfatlard.server_issues.gametest.Showcase"
 		]
 	},
 	"depends": {

@@ -4,6 +4,8 @@
 
 Players tell the admins what went wrong, or what could be better, from inside the game.
 
+![The Report a bug box over a blurred hillside, its What happened field filled in with "the furnace by the spawn eats coal and smelts nothing", above Send and Cancel buttons](screenshots/report.jpg)
+
 - `/bug <what happened>`: something is broken.
 - `/idea <what you would like>`: a change or a new thing.
 - `/mess <what is wrong here>`: grief or a mess, reported standing at it; the mod cleans what it can tell is mess on its own (see [Messes](#messes)).

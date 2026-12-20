@@ -51,8 +51,20 @@ final class Desk {
 	/** What a maintainer coming back is shown of what they missed; the browser has all of it. */
 	private static final int CATCH_UP_LINES = 12;
 
-	/** A session this mod started: the only ones a maintainer can reach from the game. */
-	record Started(String id, String startedBy, String about, String at) {}
+	/**
+	 * A session this mod started: the only ones a maintainer can reach from the game. {@code latest} is
+	 * when a report last went to it, null until one does, and in sessions saved before it was kept.
+	 */
+	record Started(String id, String startedBy, String about, String at, String latest) {
+		Started(String id, String startedBy, String about, String at) {
+			this(id, startedBy, about, at, null);
+		}
+
+		/** When it was last given something: its start, or the latest report since. */
+		String lastTold() {
+			return latest != null ? latest : at;
+		}
+	}
 
 	/** Where a maintainer sits, and how far into its feed they have been shown; a null cursor means from now. */
 	record Seat(String id, String cursor) {}
@@ -142,6 +154,14 @@ final class Desk {
 
 	static synchronized void recordStart(Started started) {
 		saved.sessions.add(started);
+		save();
+	}
+
+	/** Notes that a report went to this session at {@code at}. */
+	static synchronized void told(String id, String at) {
+		saved.sessions.replaceAll(started -> started.id().equals(id)
+			? new Started(started.id(), started.startedBy(), started.about(), started.at(), at)
+			: started);
 		save();
 	}
 

@@ -9,9 +9,6 @@
       "An op sends bug, idea and mess reports with no cooldown: the same check that lets them read /issues lets them file as many as they like.",
       "A mess report goes to the mess session last given one within the hour, not the one started within it, so a spree that runs past the hour stays one session; when it was last given one is kept with the session, so a restart does not lose it."
     ],
-    "1.3.14": [
-      "The readme shows the mod at work in pictures that each earn their place, cropped to their subject and no heavier than a readme needs."
-    ],
     "1.3.13": [
       "/bug, /idea and /mess with nothing after them open a box to write the report in, with a Send button, so a report never has to be typed as a command.",
       "On a server with Pandorical, the action menus have a Report menu whose Bug, Idea and Mess buttons open the box to write one in."

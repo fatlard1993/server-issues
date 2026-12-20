@@ -46,7 +46,7 @@ public final class Messes {
 
 	public static final String KIND = "mess";
 
-	/** Longer than for a bug: a mess report changes the world, and may start a Claude session. */
+	/** Longer than for a bug: a mess report changes the world, and may start a Claude session. Ops are not held to it. */
 	private static final long COOLDOWN_MILLIS = 60_000;
 	/** As big as {@code /fill} takes. */
 	private static final int LARGEST_CLEAN = 32_768;
@@ -69,7 +69,7 @@ public final class Messes {
 		ServerPlayer player = source.getPlayer();
 		long now = System.currentTimeMillis();
 		Long last = lastSent.get(player.getUUID());
-		if (last != null && now - last < COOLDOWN_MILLIS) {
+		if (last != null && now - last < COOLDOWN_MILLIS && !Main.isOp(source)) {
 			source.sendFailure(Component.literal("One mess a minute; give it a moment."));
 			return 0;
 		}

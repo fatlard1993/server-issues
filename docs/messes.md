@@ -12,7 +12,7 @@ It cleans a match only when nothing about it says a builder meant it: a door, be
 
 Whatever looks wrong but might be someone's work is left alone and written down. Holes dug or blown in a build cannot be put back from a report, since nothing remembers what stood there. An op can clean the rest by hand, and put back anything cleaned by mistake.
 
-A player can send one mess report a minute.
+A player can send one mess report a minute; an op as many as they like.
 
 ## For server owners
 

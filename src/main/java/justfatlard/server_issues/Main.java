@@ -35,7 +35,7 @@ public class Main implements ModInitializer {
 	public static final String MOD_ID = "server-issues";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	/** A report every few seconds at most, per player, so a held key does not fill the file. */
+	/** A report every few seconds at most, per player, so a held key does not fill the file. Ops are not held to it. */
 	private static final long COOLDOWN_MILLIS = 5_000;
 	/** Chat's own limit: nothing longer can be typed anyway. */
 	static final int LONGEST = 256;
@@ -121,7 +121,7 @@ public class Main implements ModInitializer {
 	private static int submit(CommandSourceStack source, String kind, String message, String sentAs, String note) {
 		ServerPlayer player = source.getPlayer();
 		long now = System.currentTimeMillis();
-		if (player != null) {
+		if (player != null && !isOp(source)) {
 			Long last = lastSent.get(player.getUUID());
 			if (last != null && now - last < COOLDOWN_MILLIS) {
 				source.sendFailure(Component.literal("Give it a few seconds before sending another."));
@@ -147,6 +147,11 @@ public class Main implements ModInitializer {
 		source.sendSuccess(() -> Component.literal((note == null ? "" : note + " ") + "Thanks! " + what + " #" + number
 			+ " saved for the admins.").withStyle(ChatFormatting.GREEN), false);
 		return number;
+	}
+
+	/** An op, as {@code /issues} requires: sends reports with no cooldown. */
+	public static boolean isOp(CommandSourceStack source) {
+		return Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source);
 	}
 
 	private static String message(CommandContext<CommandSourceStack> context, String argument) {

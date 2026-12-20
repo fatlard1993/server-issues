@@ -16,7 +16,7 @@ A report sent with the wrong one of the three is filed as the one it reads as, a
 
 Each report is saved with the time it was sent, who sent it, where they were standing and the block they were looking at.
 
-A player can send one every few seconds at most, and a report is as long as a chat message can be.
+A player can send one every few seconds at most (an op, any number), and a report is as long as a chat message can be.
 
 ## Learn more
 

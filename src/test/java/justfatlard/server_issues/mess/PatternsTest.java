@@ -1,0 +1,111 @@
+package justfatlard.server_issues.mess;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** A box seven wide and ten high, with what is drawn in it going on above and below. */
+class PatternsTest {
+	private static final int WIDE = 7;
+	private static final int HIGH = 10;
+	private static final Trait AIR = trait("air", true, false, false, false);
+	private static final Trait DIRT = trait("dirt", false, true, false, false);
+	private static final Trait STONE = trait("stone", false, false, false, false);
+	private static final Trait TORCH = trait("torch", true, false, true, false);
+	private static final Trait FIRE = trait("fire", true, false, false, true);
+	private static final Trait NETHERRACK = new Trait("netherrack", "netherrack", false, Trait.Fluid.NONE, false, false,
+		false, false, true, false, false, false, false);
+
+	private final Map<List<Integer>, Trait> world = new HashMap<>();
+
+	private static Trait trait(String id, boolean open, boolean junk, boolean marker, boolean fire) {
+		return new Trait(id, id, open, Trait.Fluid.NONE, false, junk, false, fire, false, marker, false, false, false);
+	}
+
+	private void column(int x, int z, int from, int to, Trait trait) {
+		for (int y = from; y <= to; y++) world.put(List.of(x, y, z), trait);
+	}
+
+	private Trait there(int x, int y, int z) {
+		return world.getOrDefault(List.of(x, y, z), AIR);
+	}
+
+	private Grid grid() {
+		int[] cells = new int[WIDE * HIGH * WIDE];
+		Trait[] traits = new Trait[cells.length];
+		for (int i = 0; i < cells.length; i++) {
+			cells[i] = i;
+			traits[i] = there(i % WIDE, i / (WIDE * WIDE), i / WIDE % WIDE);
+		}
+		return new Grid(WIDE, HIGH, WIDE, cells, traits, this::there);
+	}
+
+	private static List<Integer> heights(Grid grid, Findings.Group group) {
+		int[] ys = Arrays.stream(group.cells()).map(grid::y).sorted().toArray();
+		assertEquals(ys.length, ys[ys.length - 1] - ys[0] + 1, "the pillar has gaps or a cell twice");
+		for (int cell : group.cells()) assertEquals(List.of(3, 3), List.of(grid.x(cell), grid.z(cell)), "a cell strayed out of its column");
+		return List.of(ys[0], ys[ys.length - 1]);
+	}
+
+	@Test
+	void aPillarTallerThanTheBoxIsFollowedToBothEnds() {
+		column(3, 3, -21, 30, DIRT);
+		Grid grid = grid();
+		Findings findings = Patterns.find(grid, false);
+		assertEquals(1, findings.cleaned().size());
+		assertEquals(List.of(-21, 30), heights(grid, findings.cleaned().getFirst()));
+	}
+
+	@Test
+	void aPillarStopsWhereTheGroundClosesRoundIt() {
+		column(3, 3, -9, 4, DIRT);
+		column(2, 3, -9, -6, STONE);
+		Grid grid = grid();
+		assertEquals(List.of(-5, 4), heights(grid, Patterns.find(grid, false).cleaned().getFirst()));
+	}
+
+	@Test
+	void aStubInTheBoxCountsByItsWholeHeight() {
+		column(3, 3, -8, 0, DIRT);
+		Grid grid = grid();
+		assertEquals(List.of(-8, 0), heights(grid, Patterns.find(grid, false).cleaned().getFirst()));
+	}
+
+	@Test
+	void aTorchOnThePartOutOfSightKeepsTheWholePillar() {
+		column(3, 3, 0, 20, DIRT);
+		column(3, 3, 21, 21, TORCH);
+		Findings findings = Patterns.find(grid(), false);
+		assertEquals(0, findings.cleaned().size());
+		assertEquals("a dirt pillar by a build", findings.left().getFirst().one());
+	}
+
+	@Test
+	void aTowerLeftForItsTorchIsNotCleanedAsASplotch() {
+		Trait brought = new Trait("netherrack", "netherrack", false, Trait.Fluid.NONE, false, true, false, false, true, false,
+			false, true, true);
+		column(3, 3, 0, 20, brought);
+		column(3, 3, 21, 21, TORCH);
+		Findings findings = Patterns.find(grid(), true);
+		assertEquals(0, findings.cleanedBlocks());
+		assertEquals(1, findings.left().size());
+	}
+
+	@Test
+	void aPillarInsideTheBoxIsAsItWas() {
+		column(3, 3, 2, 6, DIRT);
+		Grid grid = grid();
+		assertEquals(List.of(2, 6), heights(grid, Patterns.find(grid, false).cleaned().getFirst()));
+	}
+
+	@Test
+	void fireInTheLowestLayerIsKeptByNetherrackUnderTheBox() {
+		column(3, 3, -1, -1, NETHERRACK);
+		column(3, 3, 0, 0, FIRE);
+		assertEquals(0, Patterns.find(grid(), false).cleaned().size());
+	}
+}

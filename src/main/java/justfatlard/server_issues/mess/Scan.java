@@ -130,7 +130,15 @@ public final class Scan {
 		for (int type = 0; type < states.size(); type++) {
 			traits[type] = trait(level, firstSeen.get(type), states.get(type), counts.get(states.get(type).getBlock()));
 		}
-		Grid grid = new Grid(sx, sy, sz, cells, traits);
+		Grid grid = new Grid(sx, sy, sz, cells, traits, (x, y, z) -> {
+			BlockPos there = corner.offset(x, y, z);
+			if (!level.isLoaded(there)) return null;
+			BlockState state = level.getBlockState(there);
+			Block block = state.getBlock();
+			// Not seen close by, it cannot be common here, so it is never foreign.
+			Count count = counts.getOrDefault(block, new Count(id(block), 0, 0, false, named(block, words)));
+			return trait(level, there, state, count);
+		});
 		Findings findings = Patterns.find(grid, PILLAR_WORDS.matcher(words).find());
 		List<Count> commonest = counts.values().stream()
 			.filter(count -> !count.id().endsWith("air"))

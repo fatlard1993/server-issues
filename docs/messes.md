@@ -2,7 +2,7 @@
 
 `/mess` is a report like the others, and the mod also looks at the ground around the player: 16 blocks each way, from 12 below to 24 above. It compares what is there with a sample of the ground out to 48 blocks, so it can tell a block that was brought (netherrack in a plains) from one that belongs (dirt in that same plains). Then it looks for the shapes mess and grief leave:
 
-- pillars: one block wide, nothing beside them, three or more high (two when the player says pillar or tower), of dirt, cobblestone, netherrack and the like, or of a block that does not belong here;
+- pillars: one block wide, nothing beside them, three or more high (two when the player says pillar or tower), of dirt, cobblestone, netherrack and the like, or of a block that does not belong here. One that goes on past where the mod looks is followed to its foot and its top;
 - splotches of a block that does not belong, sitting out in the open (buried blobs are left, since that is how natural ones sit);
 - small clumps floating free, often all that is left after towering down;
 - lava or water poured out: a few sources with most of it flowing, when that fluid does not belong here or the player named it;

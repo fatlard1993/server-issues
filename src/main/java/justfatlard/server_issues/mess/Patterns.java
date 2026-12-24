@@ -70,7 +70,7 @@ public final class Patterns {
 			if (trait == null || !trait.fire()) continue;
 			int x = grid.x(i), y = grid.y(i), z = grid.z(i);
 			Trait below = grid.at(x, y - 1, z);
-			if (below != null && below.keepsFire() && !taken[grid.index(x, y - 1, z)]) continue;
+			if (below != null && below.keepsFire() && !gone(x, y - 1, z)) continue;
 			burning.add(i);
 		}
 		if (!burning.isEmpty()) take(new Findings.Group("fire", "fires", cells(burning)));
@@ -88,7 +88,11 @@ public final class Patterns {
 		if (!wired.isEmpty()) leave(new Findings.Group("TNT beside redstone or a build", "TNT beside redstone or a build", cells(wired)));
 	}
 
-	/** One block wide, nothing beside it on any side, standing three or more high: towering up and leaving it. */
+	/**
+	 * One block wide, nothing beside it on any side, standing three or more high: towering up and leaving it.
+	 * One that runs out of the box is followed to its ends: cut off there, the rest of a tall one would be left
+	 * standing, and a door or a torch on the part out of sight would not say that somebody meant it.
+	 */
 	private void pillars() {
 		int shortest = pillarsNamed ? SHORTEST_NAMED_PILLAR : SHORTEST_PILLAR;
 		for (int x = 0; x < grid.sx; x++) {
@@ -98,6 +102,14 @@ public final class Patterns {
 					if (y < grid.sy && pillarPart(x, y, z)) {
 						run.add(grid.index(x, y, z));
 						continue;
+					}
+					if (!run.isEmpty()) {
+						if (grid.y(run.getFirst()) == 0) {
+							for (int below = -1; pillarPart(x, below, z); below--) run.addFirst(grid.index(x, below, z));
+						}
+						if (y == grid.sy) {
+							for (int above = grid.sy; pillarPart(x, above, z); above++) run.add(grid.index(x, above, z));
+						}
 					}
 					if (run.size() >= shortest) {
 						String name = commonest(run);
@@ -112,12 +124,11 @@ public final class Patterns {
 	}
 
 	private boolean pillarPart(int x, int y, int z) {
-		int i = grid.index(x, y, z);
-		Trait trait = grid.at(i);
-		if (trait == null || taken[i] || !trait.solidBlock() || trait.marker() || trait.natural() || !trait.suspect()) return false;
+		Trait trait = grid.at(x, y, z);
+		if (trait == null || gone(x, y, z) || !trait.solidBlock() || trait.marker() || trait.natural() || !trait.suspect()) return false;
 		for (int[] side : SIDES) {
 			int nx = x + side[0], nz = z + side[2];
-			if (!grid.inside(nx, y, nz) || !empty(grid.index(nx, y, nz))) return false;
+			if (!empty(nx, y, nz)) return false;
 		}
 		return true;
 	}
@@ -158,17 +169,18 @@ public final class Patterns {
 	/**
 	 * Patches of a block that does not belong here, or that the reporter named, sitting out in the open.
 	 * Junk is cleaned up to a size; anything else foreign is only pointed at, since a build is foreign too.
+	 * What was already left as something else stays left: a tower somebody meant is no splotch.
 	 */
 	private void splotches() {
 		boolean[] seen = new boolean[grid.size()];
 		for (int start = 0; start < grid.size(); start++) {
 			Trait first = grid.at(start);
-			if (seen[start] || taken[start] || first == null || !first.solidBlock() || first.marker() || first.natural()
+			if (seen[start] || taken[start] || pointedAt[start] || first == null || !first.solidBlock() || first.marker() || first.natural()
 				|| !(first.foreign() || first.named())) continue;
 			String id = first.id();
 			Body body = flood(start, seen, Integer.MAX_VALUE, i -> {
 				Trait trait = grid.at(i);
-				return trait != null && !taken[i] && trait.id().equals(id);
+				return trait != null && !taken[i] && !pointedAt[i] && trait.id().equals(id);
 			}, AROUND);
 			if (exposed(body.cells) < LEAST_EXPOSED) continue;
 			String name = first.name();
@@ -213,21 +225,29 @@ public final class Patterns {
 			leave(new Findings.Group(group.one() + ", more than one report cleans", group.many() + ", more than one report cleans", group.cells()));
 			return;
 		}
-		for (int i : group.cells()) taken[i] = true;
+		for (int i : group.cells()) if (i >= 0 && i < taken.length) taken[i] = true;
 		cleanedCount += group.cells().length;
 		cleaned.add(group);
 	}
 
 	private void leave(Findings.Group group) {
-		for (int i : group.cells()) pointedAt[i] = true;
+		for (int i : group.cells()) if (i >= 0 && i < pointedAt.length) pointedAt[i] = true;
 		left.add(group);
 	}
 
 	/** Nothing there to touch: open, fluid, fire, or already taken. Unknown cells are not empty. */
 	private boolean empty(int i) {
-		Trait trait = grid.at(i);
+		return empty(grid.x(i), grid.y(i), grid.z(i));
+	}
+
+	private boolean empty(int x, int y, int z) {
+		Trait trait = grid.at(x, y, z);
 		if (trait == null) return false;
-		return taken[i] || trait.open() && !trait.marker() || trait.fluid() != Trait.Fluid.NONE || trait.fire();
+		return gone(x, y, z) || trait.open() && !trait.marker() || trait.fluid() != Trait.Fluid.NONE || trait.fire();
+	}
+
+	private boolean gone(int x, int y, int z) {
+		return grid.inside(x, y, z) && taken[grid.index(x, y, z)];
 	}
 
 	private boolean nearBuild(List<Integer> cells) {
@@ -293,7 +313,7 @@ public final class Patterns {
 
 	private String commonest(List<Integer> cells) {
 		Map<String, Integer> counts = new HashMap<>();
-		for (int i : cells) counts.merge(grid.at(i).name(), 1, Integer::sum);
+		for (int i : cells) counts.merge(grid.at(grid.x(i), grid.y(i), grid.z(i)).name(), 1, Integer::sum);
 		return counts.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
 	}
 

@@ -22,7 +22,7 @@ Cleaning:
 - Never use setblock, fill, clone, kill or any other command that changes the world: only /issues clean is written down and can be taken back.
 - Use a block filter whenever the mess is one kind of block among others: clearing a box of netherrack is safe where clearing the box is not.
 - Leave anything a builder could have meant: walls, floors, paths, farms, anything with doors, beds, stairs, torches or chests nearby, and anything natural (trees, water and lava that were always there). A hole someone dug or blew up, or a build someone broke, cannot be put back from here: say where it is and what it looks like.
-- When a report is dealt with, `python3 {server}/rcon.py "issues close <number> <what you did>"` marks it closed.
+- When a report is dealt with, `python3 {server}/rcon.py "issues close <number> <what you did>"` marks it closed. The player who sent it is shown what you wrote, so say it plainly, in 256 characters or fewer.
 
 Ask first, which here means leave it for a maintainer: anything near a build, anything larger than a few hundred blocks, and anything the account and the logs do not make plain.
 

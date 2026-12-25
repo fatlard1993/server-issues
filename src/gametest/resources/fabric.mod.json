@@ -15,6 +15,7 @@
 			"justfatlard.server_issues.gametest.TallTower",
 			"justfatlard.server_issues.gametest.ReportBox",
 			"justfatlard.server_issues.gametest.ReportFromMenu",
+			"justfatlard.server_issues.gametest.SenderHears",
 			"justfatlard.server_issues.gametest.Showcase"
 		]
 	},

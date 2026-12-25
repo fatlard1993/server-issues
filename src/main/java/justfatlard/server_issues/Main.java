@@ -49,10 +49,12 @@ public class Main implements ModInitializer {
 	public void onInitialize() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> register(dispatcher));
 		Maintain.init();
+		Sorted.init();
 		// The reports as menu buttons, where there are menus. The mod needs nothing on the server
 		// but itself, so the class that names Pandorical's types loads only when it is there.
 		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("pandorical")) {
 			justfatlard.server_issues.integration.ReportMenu.register();
+			justfatlard.server_issues.integration.SortedNotices.register();
 		}
 		// Crashes are looked for by DedicatedServer, on a dedicated server only.
 		LOGGER.info("[{}] Reports go to {}", MOD_ID, IssueLog.FILE.toAbsolutePath());
@@ -73,6 +75,7 @@ public class Main implements ModInitializer {
 			.executes(context -> ReportForm.open(context.getSource(), Routing.MESS))
 			.then(Commands.argument("what is wrong here", StringArgument.greedyString())
 				.executes(context -> route(context, Routing.MESS, "what is wrong here"))));
+		Sorted.register(dispatcher);
 		dispatcher.register(Commands.literal("issues")
 			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.executes(context -> list(context.getSource(), SHOWN_BY_DEFAULT))
@@ -192,8 +195,10 @@ public class Main implements ModInitializer {
 		CommandSourceStack source = context.getSource();
 		int number = IntegerArgument.getInteger(context, "number");
 		if (why.length() > LONGEST) why = why.substring(0, LONGEST);
-		IssueLog.Change change = IssueLog.close(number, source.getTextName(), why);
+		ServerPlayer closer = source.getPlayer();
+		IssueLog.Change change = IssueLog.close(number, source.getTextName(), closer == null ? "" : closer.getUUID().toString(), why);
 		if (change == IssueLog.Change.DONE) {
+			Sorted.closed(source.getServer(), number);
 			LOGGER.info("[{}] #{} closed by {}{}", MOD_ID, number, source.getTextName(), why.isEmpty() ? "" : ": " + why);
 		}
 		return answer(source, number, change, "closed", "is already closed");
@@ -203,7 +208,10 @@ public class Main implements ModInitializer {
 		CommandSourceStack source = context.getSource();
 		int number = IntegerArgument.getInteger(context, "number");
 		IssueLog.Change change = IssueLog.reopen(number, source.getTextName());
-		if (change == IssueLog.Change.DONE) LOGGER.info("[{}] #{} reopened by {}", MOD_ID, number, source.getTextName());
+		if (change == IssueLog.Change.DONE) {
+			Sorted.reopened(source.getServer(), number);
+			LOGGER.info("[{}] #{} reopened by {}", MOD_ID, number, source.getTextName());
+		}
 		return answer(source, number, change, "reopened", "is not closed");
 	}
 

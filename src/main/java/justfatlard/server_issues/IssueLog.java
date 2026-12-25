@@ -9,8 +9,10 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -19,8 +21,8 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * The file the reports go in: one JSON object a line, appended and never rewritten, in the
- * server's own folder beside its logs. A line is a whole report, or a report closed or reopened,
- * so a file cut short by a crash loses at most the one being written, and it reads in any editor
+ * server's own folder beside its logs. A line is a whole report, a report closed or reopened, or
+ * its sender told that it was closed, so a file cut short by a crash loses at most the one being written, and it reads in any editor
  * as well as in a script.
  */
 public final class IssueLog {
@@ -40,14 +42,32 @@ public final class IssueLog {
 	public record Report(int number, String time, String kind, String player, String uuid,
 			String dimension, int x, int y, int z, String lookingAt, String message, String sentAs) {}
 
-	public record Closing(int closes, String time, String by, String why) {}
+	/**
+	 * {@code tell} is whether the sender is to be told. Null, as on every line from before anybody
+	 * was, is no: nobody wants a year of old answers at their next login.
+	 */
+	public record Closing(int closes, String time, String by, String why, Boolean tell) {}
+
+	private record Telling(int told, String time) {}
 
 	private record Reopening(int reopens, String time, String by) {}
 
-	/** Every report, oldest first, and the ones closed now with how they were closed. */
-	public record Snapshot(List<Report> reports, Map<Integer, Closing> closed) {
+	/**
+	 * Every report, oldest first, the ones closed now with how they were closed, and those of them
+	 * whose sender has heard. Closed again after being reopened, a report is untold again.
+	 */
+	public record Snapshot(List<Report> reports, Map<Integer, Closing> closed, Set<Integer> told) {
 		public List<Report> open() {
 			return reports.stream().filter(report -> !closed.containsKey(report.number())).toList();
+		}
+
+		/** This player's reports that were closed without their having heard of it, oldest first. */
+		public List<Report> untold(String uuid) {
+			return reports.stream().filter(report -> {
+				Closing closing = closed.get(report.number());
+				return closing != null && Boolean.TRUE.equals(closing.tell())
+					&& uuid.equals(report.uuid()) && !told.contains(report.number());
+			}).toList();
 		}
 	}
 
@@ -62,11 +82,14 @@ public final class IssueLog {
 		return next++;
 	}
 
-	public static synchronized Change close(int number, String by, String why) {
+	/** @param byUuid whoever closes it, so nobody is told of their own; empty for the console */
+	public static synchronized Change close(int number, String by, String byUuid, String why) {
 		Snapshot snapshot = read();
-		if (snapshot.reports().stream().noneMatch(report -> report.number() == number)) return Change.NO_SUCH_REPORT;
+		Report report = snapshot.reports().stream().filter(one -> one.number() == number).findFirst().orElse(null);
+		if (report == null) return Change.NO_SUCH_REPORT;
 		if (snapshot.closed().containsKey(number)) return Change.ALREADY;
-		return append(new Closing(number, now(), by, why)) ? Change.DONE : Change.NOT_SAVED;
+		boolean tell = report.uuid() != null && !report.uuid().isEmpty() && !report.uuid().equals(byUuid);
+		return append(new Closing(number, now(), by, why, tell ? true : null)) ? Change.DONE : Change.NOT_SAVED;
 	}
 
 	public static synchronized Change reopen(int number, String by) {
@@ -76,6 +99,11 @@ public final class IssueLog {
 		return append(new Reopening(number, now(), by)) ? Change.DONE : Change.NOT_SAVED;
 	}
 
+	/** Its sender has heard that it was closed, and is not told again. */
+	public static synchronized void told(int number) {
+		append(new Telling(number, now()));
+	}
+
 	public static synchronized List<Report> all() {
 		return read().reports();
 	}
@@ -83,7 +111,8 @@ public final class IssueLog {
 	public static synchronized Snapshot read() {
 		List<Report> reports = new ArrayList<>();
 		Map<Integer, Closing> closed = new HashMap<>();
-		if (!Files.exists(FILE)) return new Snapshot(reports, closed);
+		Set<Integer> told = new HashSet<>();
+		if (!Files.exists(FILE)) return new Snapshot(reports, closed, told);
 		try {
 			for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
 				if (line.isBlank()) continue;
@@ -92,8 +121,11 @@ public final class IssueLog {
 					if (json.has("closes")) {
 						Closing closing = GSON.fromJson(json, Closing.class);
 						closed.put(closing.closes(), closing);
+						told.remove(closing.closes());
 					} else if (json.has("reopens")) {
 						closed.remove(json.get("reopens").getAsInt());
+					} else if (json.has("told")) {
+						told.add(json.get("told").getAsInt());
 					} else {
 						reports.add(GSON.fromJson(json, Report.class));
 					}
@@ -104,7 +136,7 @@ public final class IssueLog {
 		} catch (IOException e) {
 			Main.LOGGER.error("[{}] Could not read {}: {}", Main.MOD_ID, FILE, e.getMessage());
 		}
-		return new Snapshot(reports, closed);
+		return new Snapshot(reports, closed, told);
 	}
 
 	private static String now() {

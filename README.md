@@ -16,6 +16,8 @@ A report sent with the wrong one of the three is filed as the one it reads as, a
 
 Each report is saved with the time it was sent, who sent it, where they were standing and the block they were looking at.
 
+**When a report is closed, its sender is told**, with whatever reason was given: straight away if they are on, or the next time they join. On a server with Pandorical it waits in their notices (N) with two buttons, **Thanks** and **Still wrong**; anyone else gets a line in chat with the same two to click. Still wrong opens the report again.
+
 A player can send one every few seconds at most (an op, any number), and a report is as long as a chat message can be.
 
 ## Learn more
@@ -31,11 +33,11 @@ Server-side only, beside [Fabric API](https://modrinth.com/mod/fabric-api); work
 ### Reports
 
 - `/issues [count]`: ops read back the latest open reports (five unless told, up to 50).
-- `/issues close <number> [why]`, `/issues reopen <number>`: ops mark a report dealt with, or not after all.
+- `/issues close <number> [why]`, `/issues reopen <number>`: ops mark a report dealt with, or not after all. The player who sent it is shown the reason, so write it for them.
 
 A misfiled report that moved keeps the command it came in with as `"sentAs"`. A mess the server cannot take (mess reports `off`, or sent from the console) goes in as a bug.
 
-Reports are kept one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`): the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
+Reports are kept one line of JSON per report in `server-issues.jsonl` in the server's folder. Closing or reopening one adds a line too (`{"closes": 6, "time": ..., "by": ..., "why": ...}`, `{"reopens": 6, ...}`, and `{"told": 6, ...}` once its sender has heard): the file is appended and never rewritten, so a crash costs at most the report being written, and it reads in any editor or script. Each report also gets a line in the server log.
 
 ### Development
 

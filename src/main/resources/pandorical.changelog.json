@@ -1,7 +1,8 @@
 {
   "overview": [
     "Something broken, an idea, or grief? Say so where you stand: /bug, /idea or /mess.",
-    "A /mess report, made standing at the mess, can clear the pillars and spills it can tell are mess on the spot."
+    "A /mess report, made standing at the mess, can clear the pillars and spills it can tell are mess on the spot.",
+    "When your report is closed you are told why, and can answer Still wrong to open it again."
   ],
   "group": "Together",
   "versions": {

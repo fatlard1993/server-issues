@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import justfatlard.pandorical.api.PandoricalApi;
@@ -24,13 +25,18 @@ import net.minecraft.server.level.ServerPlayer;
  * Whoever sent a report hears that it was closed: at once if they are on, at their next join if
  * not, and again after that until they have answered. Still wrong opens it again. Nobody hears of
  * a report they closed themselves, of somebody else's, or of one closed before anybody was told.
+ * Somebody held at a gate hears nothing until they are let in, whether it was closed before they
+ * joined or while they stood there: they may not be who sent it.
  */
 public final class SenderHears implements FabricClientGameTest {
 	private static final int SETTLED = 160;
+	/** A gate of the test's own, shut on everybody while this is set. */
+	private static final AtomicBoolean gate = new AtomicBoolean();
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		if (!Smoke.full()) return;
+		PandoricalApi.heldWhile(player -> gate.get());
 		int away;
 		List<String> chat = new CopyOnWriteArrayList<>();
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> chat.add(message.getString()));
@@ -88,6 +94,18 @@ public final class SenderHears implements FabricClientGameTest {
 
 			inChat(context, world, chat);
 
+			gate.set(true);
+			int atTheGate = report(world, "bug", "my chest is at the old house");
+			int beforeGate = waiting(world);
+			console(world, "issues close " + atTheGate + " It is where you left it.");
+			context.waitTicks(10);
+			check(waiting(world) == beforeGate, "somebody held at a gate was told about a report");
+			gate.set(false);
+			context.waitTicks(10);
+			check(waiting(world) == beforeGate + 1, "let in, they were not told what was closed while they were held");
+			world.getServer().runOnServer(server -> server.getCommands().performPrefixedCommand(
+				world.getConnection().getServerPlayer().createCommandSourceStack(), "myreport " + atTheGate + " thanks"));
+
 			away = report(world, "idea", "it would be cool to have otters");
 		}
 		context.waitTicks(20);
@@ -95,8 +113,13 @@ public final class SenderHears implements FabricClientGameTest {
 		IssueLog.close(away, "console", "", "They swim in the rivers now.");
 
 		for (String join : List.of("the next join", "the join after, unanswered")) {
+			gate.set(true);
 			try (TestSingleplayerContext world = context.worldBuilder().create()) {
 				arrive(context, world);
+				check(waiting(world) == 0, "at " + join + " somebody held at a gate was told about a report");
+				gate.set(false);
+				context.waitTicks(30);
+				clearGreetings(world);
 				check(untold(world).contains(away), "at " + join + " it already counted as heard");
 				check(waiting(world) == 1, "at " + join + " the tray held " + waiting(world) + " notices, not the one saying it was closed");
 			}
@@ -162,10 +185,15 @@ public final class SenderHears implements FabricClientGameTest {
 		connection.waitForChunksRender();
 		world.getServer().waitFor(server -> PandoricalApi.isAvailable(connection.getServerPlayer()));
 		context.waitTicks(SETTLED);
-		// Pandorical's own word on joining shares the tray.
+		clearGreetings(world);
+	}
+
+	/** Pandorical's own word on joining shares the tray, and waits at a gate too. */
+	private static void clearGreetings(TestSingleplayerContext world) {
 		world.getServer().runOnServer(server -> {
-			PandoricalApi.notices().withdrawAll(connection.getServerPlayer(), justfatlard.pandorical.brief.Brief.KIND);
-			PandoricalApi.notices().withdrawAll(connection.getServerPlayer(), justfatlard.pandorical.changelog.Changelog.KIND);
+			ServerPlayer player = world.getConnection().getServerPlayer();
+			PandoricalApi.notices().withdrawAll(player, justfatlard.pandorical.brief.Brief.KIND);
+			PandoricalApi.notices().withdrawAll(player, justfatlard.pandorical.changelog.Changelog.KIND);
 		});
 	}
 

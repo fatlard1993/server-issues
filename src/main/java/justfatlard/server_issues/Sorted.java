@@ -36,7 +36,7 @@ public final class Sorted {
 	private static final int SETTLE_TICKS = 100;
 	private static final int QUOTED = 60;
 
-	/** Who has just joined, and the server tick to tell them at. Server thread only. */
+	/** Who has something to hear, and the first server tick to tell them at. Server thread only. */
 	private static final Map<UUID, Integer> joined = new HashMap<>();
 
 	public static void init() {
@@ -48,6 +48,8 @@ public final class Sorted {
 			joined.entrySet().removeIf(one -> {
 				if (server.getTickCount() < one.getValue()) return false;
 				ServerPlayer player = server.getPlayerList().getPlayer(one.getKey());
+				// Somebody who has not said the password may not be who sent the report.
+				if (player != null && held(player)) return false;
 				if (player != null) tell(player);
 				return true;
 			});
@@ -67,6 +69,10 @@ public final class Sorted {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			// One still arriving hears of it with the rest, in a moment.
 			if (joined.containsKey(player.getUUID())) continue;
+			if (held(player)) {
+				joined.put(player.getUUID(), server.getTickCount());
+				continue;
+			}
 			snapshot.untold(player.getUUID().toString()).stream().filter(report -> report.number() == number)
 				.forEach(report -> tell(player, report, snapshot.closed().get(number)));
 		}
@@ -77,6 +83,12 @@ public final class Sorted {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			justfatlard.server_issues.integration.SortedNotices.withdraw(player, number);
 		}
+	}
+
+	/** Behind a gate another mod keeps, such as a password at the spawn. */
+	private static boolean held(ServerPlayer player) {
+		return FabricLoader.getInstance().isModLoaded("pandorical")
+			&& justfatlard.server_issues.integration.SortedNotices.held(player);
 	}
 
 	private static void tell(ServerPlayer player) {

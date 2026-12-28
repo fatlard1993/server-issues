@@ -36,4 +36,8 @@ public final class SortedNotices {
 	public static void withdraw(ServerPlayer player, int number) {
 		PandoricalApi.notices().withdraw(player, KIND, Integer.toString(number));
 	}
+
+	public static boolean held(ServerPlayer player) {
+		return PandoricalApi.isHeld(player);
+	}
 }

@@ -6,6 +6,9 @@
   ],
   "group": "Together",
   "versions": {
+    "1.3.18": [
+      "News that your report was sorted waits until you have said the server's password, where somebody who came in under your name used to hear it instead of you."
+    ],
     "1.3.17": [
       "/mess clears a tall tower from its foot to its top, not only the 37 blocks nearest the report.",
       "Whoever sent a report is told when it is closed, and why, and can say it is still wrong, which opens it again."

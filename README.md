@@ -28,7 +28,7 @@ A player can send one every few seconds at most (an op, any number), and a repor
 
 ## For server owners
 
-Server-side only, beside [Fabric API](https://modrinth.com/mod/fabric-api); works with vanilla clients. Pandorical is optional: with it on the server, players get the Report menu.
+Server-side only, beside [Fabric API](https://modrinth.com/mod/fabric-api); works with vanilla clients on a server without Pandorical. Pandorical is optional: with it on the server, players get the Report menu, and every Java player needs it to join.
 
 ### Reports
 

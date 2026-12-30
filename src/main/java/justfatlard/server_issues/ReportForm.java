@@ -75,7 +75,7 @@ public final class ReportForm {
 	private static String hint(String kind) {
 		return switch (kind) {
 			case Routing.IDEA -> "A change or a new thing. The admins read every one.";
-			case Routing.MESS -> "Grief or a mess, sent standing at it: the report says where you are.";
+			case Routing.MESS -> "Grief or a mess, sent standing at it and looking at it: where you are and a picture of your view go with it.";
 			default -> "Something is broken. Where you are and what you are looking at go with it.";
 		};
 	}

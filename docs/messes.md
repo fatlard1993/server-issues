@@ -12,13 +12,15 @@ It cleans a match only when nothing about it says a builder meant it: a door, be
 
 Pillars seldom come alone, so when the player says pillar or tower, the mod also looks through the loaded chunks up to four away, from 32 blocks below to 96 above. Out there it cleans only pillars five or more high with nothing resting on them and no sign of a builder, and none made of what the ground there is made of. When the player spoke of something else but there was a pillar close by, the ones further off are written down and left.
 
+With [Pandorical](https://github.com/fatlard1993/pandorical) on the server and the player's game, a picture of what they were looking at goes with the report, taken by their own game before anything is cleaned: the world alone, with no chat or HUD. The player is told when one went. A player with a screen open, or without Pandorical, sends the report without one.
+
 Whatever looks wrong but might be someone's work is left alone and written down. Holes dug or blown in a build cannot be put back from a report, since nothing remembers what stood there. An op can clean the rest by hand, and put back anything cleaned by mistake.
 
 A player can send one mess report a minute; an op as many as they like.
 
 ## For server owners
 
-Each mess report gets an account in `server-issues-messes/<number>.md` in the server's folder: the blocks around and how common each is further out, what was cleaned and what was left with their coordinates, the pillars further out, and a map from above.
+Each mess report gets an account in `server-issues-messes/<number>.md` in the server's folder: the blocks around and how common each is further out, what was cleaned and what was left with their coordinates, the pillars further out, which way the player was looking, and a map from above. The picture, when there is one, is `<number>.png` beside it.
 
 Ops clean the rest by hand, and take back any cleaning:
 

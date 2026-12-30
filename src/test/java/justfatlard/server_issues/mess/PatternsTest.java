@@ -1,6 +1,8 @@
 package justfatlard.server_issues.mess;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -18,12 +20,19 @@ class PatternsTest {
 	private static final Trait TORCH = trait("torch", true, false, true, false);
 	private static final Trait FIRE = trait("fire", true, false, false, true);
 	private static final Trait NETHERRACK = new Trait("netherrack", "netherrack", false, Trait.Fluid.NONE, false, false,
-		false, false, true, false, false, false, false);
+		false, false, true, false, false, false, false, false, false);
+	private static final Trait PLANKS = grown("oak planks", false, false, true, false);
+	private static final Trait LOG = grown("oak log", true, true, false, false);
+	private static final Trait LEAVES = grown("oak leaves", true, false, false, true);
 
 	private final Map<List<Integer>, Trait> world = new HashMap<>();
 
 	private static Trait trait(String id, boolean open, boolean junk, boolean marker, boolean fire) {
-		return new Trait(id, id, open, Trait.Fluid.NONE, false, junk, false, fire, false, marker, false, false, false);
+		return new Trait(id, id, open, Trait.Fluid.NONE, false, junk, false, fire, false, marker, false, false, false, false, false);
+	}
+
+	private static Trait grown(String id, boolean natural, boolean named, boolean crafted, boolean leaves) {
+		return new Trait(id, id, false, Trait.Fluid.NONE, false, false, false, false, false, false, natural, false, named, crafted, leaves);
 	}
 
 	private void column(int x, int z, int from, int to, Trait trait) {
@@ -87,7 +96,7 @@ class PatternsTest {
 	@Test
 	void aTowerLeftForItsTorchIsNotCleanedAsASplotch() {
 		Trait brought = new Trait("netherrack", "netherrack", false, Trait.Fluid.NONE, false, true, false, false, true, false,
-			false, true, true);
+			false, true, true, false, false);
 		column(3, 3, 0, 20, brought);
 		column(3, 3, 21, 21, TORCH);
 		Findings findings = Patterns.find(grid(), true);
@@ -107,5 +116,83 @@ class PatternsTest {
 		column(3, 3, -1, -1, NETHERRACK);
 		column(3, 3, 0, 0, FIRE);
 		assertEquals(0, Patterns.find(grid(), false).cleaned().size());
+	}
+
+	private void ground() {
+		for (int x = 0; x < WIDE; x++) for (int z = 0; z < WIDE; z++) column(x, z, -3, 0, STONE);
+	}
+
+	@Test
+	void aPlankPillarIsMessThoughPlanksAreNotForeignHere() {
+		ground();
+		column(3, 3, 1, 9, PLANKS);
+		Grid grid = grid();
+		assertEquals(List.of(1, 9), heights(grid, Patterns.find(grid, false).cleaned().getFirst()));
+	}
+
+	@Test
+	void aShortPlankPostIsCleanedOnlyWhenPillarsAreNamed() {
+		ground();
+		column(3, 3, 1, 4, PLANKS);
+		assertEquals(0, Patterns.find(grid(), false).cleanedBlocks());
+		assertEquals(4, Patterns.find(grid(), true).cleanedBlocks());
+	}
+
+	@Test
+	void aPlankPostUnderAFloorIsLeft() {
+		ground();
+		column(3, 3, 1, 7, PLANKS);
+		for (int x = 1; x < 6; x++) for (int z = 1; z < 6; z++) column(x, z, 8, 8, STONE);
+		Findings findings = Patterns.find(grid(), true);
+		assertEquals(0, findings.cleanedBlocks());
+		assertEquals("an oak planks pillar holding something up", findings.left().getFirst().one());
+	}
+
+	/** The two pillars of report 46: up seven, a step to the side, and on up from there. */
+	@Test
+	void aPillarThatStepsAsideIsOnePillar() {
+		ground();
+		column(3, 3, 1, 4, PLANKS);
+		column(4, 3, 4, 14, PLANKS);
+		Findings findings = Patterns.find(grid(), true);
+		assertEquals(1, findings.cleaned().size());
+		assertEquals(15, findings.cleanedBlocks());
+	}
+
+	@Test
+	void aBumpInTheGroundBesideAPillarStays() {
+		ground();
+		column(3, 3, 1, 6, DIRT);
+		column(4, 4, 1, 1, DIRT);
+		assertEquals(6, Patterns.find(grid(), false).cleanedBlocks());
+	}
+
+	@Test
+	void furtherOutAStubIsNoPillar() {
+		ground();
+		column(3, 3, 1, 4, DIRT);
+		assertEquals(0, Patterns.farPillars(grid()).cleanedBlocks());
+		column(3, 3, 5, 5, DIRT);
+		assertEquals(5, Patterns.farPillars(grid()).cleanedBlocks());
+	}
+
+	@Test
+	void namedLogsWithNoTreeArePointedAtAndATreeIsNot() {
+		ground();
+		column(1, 1, 1, 1, LOG);
+		column(2, 1, 1, 1, LOG);
+		column(5, 5, 1, 4, LOG);
+		column(5, 5, 5, 5, LEAVES);
+		Findings findings = Patterns.find(grid(), true);
+		assertEquals(0, findings.cleanedBlocks());
+		assertEquals(List.of("2 oak log the report points at"), findings.left().stream().map(Findings.Group::one).toList());
+	}
+
+	@Test
+	void aWordOneLetterOutStillReads() {
+		assertTrue(Misspelt.oneLetterOut("amathyst", "amethyst"));
+		assertTrue(Misspelt.oneLetterOut("amethysts", "amethyst"));
+		assertTrue(Misspelt.oneLetterOut("amehyst", "amethyst"));
+		assertFalse(Misspelt.oneLetterOut("amathist", "amethyst"));
 	}
 }

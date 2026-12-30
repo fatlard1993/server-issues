@@ -41,7 +41,7 @@ public final class TallTower implements FabricClientGameTest {
 				}
 				level.setBlock(meant.above(TALL), Blocks.TORCH.defaultBlockState(), Block.UPDATE_ALL);
 
-				Scan.Result scan = Scan.around(level, foot.above(TALL / 2).west(2), "netherrack tower");
+				Scan.Result scan = Scan.around(level, foot.above(TALL / 2).west(2), "netherrack tower", "");
 				List<BlockPos> cleaning = new ArrayList<>();
 				for (Findings.Group group : scan.findings().cleaned()) for (int cell : group.cells()) cleaning.add(scan.at(cell));
 				int cleaned = Cleanup.clear(level, cleaning, REPORT, "the test", "a tall tower");

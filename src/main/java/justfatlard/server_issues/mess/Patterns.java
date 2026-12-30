@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,8 @@ public final class Patterns {
 	static final int SHORTEST_PILLAR = 3;
 	/** When the reporter says pillar or tower, a stub of two counts too. */
 	static final int SHORTEST_NAMED_PILLAR = 2;
+	/** A plank post may be a builder's, so on nothing but its shape it has to stand this high. */
+	static final int SHORTEST_CAUTIOUS_PILLAR = 5;
 	static final int LARGEST_FLOATING = 64;
 	static final int LARGEST_SPLOTCH = 64;
 	/** A block the reporter named but nothing else marks as mess is cleaned only in specks this small. */
@@ -36,22 +39,25 @@ public final class Patterns {
 
 	private final Grid grid;
 	private final boolean pillarsNamed;
+	/** Far from the reporter: every pillar has to pass what a plank one does. */
+	private final boolean far;
 	private final boolean[] taken;
 	private final boolean[] pointedAt;
 	private final List<Findings.Group> cleaned = new ArrayList<>();
 	private final List<Findings.Group> left = new ArrayList<>();
 	private int cleanedCount;
 
-	private Patterns(Grid grid, boolean pillarsNamed) {
+	private Patterns(Grid grid, boolean pillarsNamed, boolean far) {
 		this.grid = grid;
 		this.pillarsNamed = pillarsNamed;
+		this.far = far;
 		this.taken = new boolean[grid.size()];
 		this.pointedAt = new boolean[grid.size()];
 	}
 
 	/** @param pillarsNamed the reporter spoke of pillars or towers */
 	public static Findings find(Grid grid, boolean pillarsNamed) {
-		Patterns patterns = new Patterns(grid, pillarsNamed);
+		Patterns patterns = new Patterns(grid, pillarsNamed, false);
 		patterns.tnt();
 		patterns.pillars();
 		patterns.spills();
@@ -60,6 +66,13 @@ public final class Patterns {
 		// Cleaning a splotch can leave what stood on it hanging, and the fire that burned on it.
 		patterns.floating();
 		patterns.fire();
+		return new Findings(List.copyOf(patterns.cleaned), List.copyOf(patterns.left));
+	}
+
+	/** The pillars alone, further out than the reporter stood: only tall ones holding nothing up are cleaned. */
+	static Findings farPillars(Grid grid) {
+		Patterns patterns = new Patterns(grid, false, true);
+		patterns.pillars();
 		return new Findings(List.copyOf(patterns.cleaned), List.copyOf(patterns.left));
 	}
 
@@ -92,6 +105,7 @@ public final class Patterns {
 	 * One block wide, nothing beside it on any side, standing three or more high: towering up and leaving it.
 	 * One that runs out of the box is followed to its ends: cut off there, the rest of a tall one would be left
 	 * standing, and a door or a torch on the part out of sight would not say that somebody meant it.
+	 * One of planks counts wherever it stands, foreign or not, but may be a builder's post.
 	 */
 	private void pillars() {
 		int shortest = pillarsNamed ? SHORTEST_NAMED_PILLAR : SHORTEST_PILLAR;
@@ -111,26 +125,98 @@ public final class Patterns {
 							for (int above = grid.sy; pillarPart(x, above, z); above++) run.add(grid.index(x, above, z));
 						}
 					}
-					if (run.size() >= shortest) {
-						String name = commonest(run);
-						Findings.Group pillar = new Findings.Group("a " + name + " pillar", name + " pillars", cells(run));
-						if (nearBuild(run)) leave(new Findings.Group("a " + name + " pillar by a build", name + " pillars by builds", pillar.cells()));
-						else take(pillar);
-					}
+					if (run.size() >= shortest) pillar(run);
 					run.clear();
 				}
 			}
 		}
 	}
 
-	private boolean pillarPart(int x, int y, int z) {
-		Trait trait = grid.at(x, y, z);
-		if (trait == null || gone(x, y, z) || !trait.solidBlock() || trait.marker() || trait.natural() || !trait.suspect()) return false;
-		for (int[] side : SIDES) {
-			int nx = x + side[0], nz = z + side[2];
-			if (!empty(nx, y, nz)) return false;
+	private void pillar(List<Integer> run) {
+		List<Integer> whole = withSidesteps(run);
+		boolean cautious = far || whole.stream().map(this::there).anyMatch(trait -> !trait.suspect());
+		if (cautious && tall(whole) < (pillarsNamed ? SHORTEST_PILLAR : SHORTEST_CAUTIOUS_PILLAR)) return;
+		String name = commonest(whole);
+		if (nearBuild(whole)) leave(new Findings.Group(a(name) + " pillar by a build", name + " pillars by builds", cells(whole)));
+		else if (cautious && holdsSomething(whole)) leave(new Findings.Group(a(name) + " pillar holding something up",
+			name + " pillars holding something up", cells(whole)));
+		else take(new Findings.Group(a(name) + " pillar", name + " pillars", cells(whole)));
+	}
+
+	/**
+	 * The run and what carries on from it where the climber stepped to the side: the two blocks side by side
+	 * at the step, and the column up or down from there. Anything thicker than that is not one climb, and
+	 * the run is taken alone.
+	 */
+	private List<Integer> withSidesteps(List<Integer> run) {
+		Set<Integer> whole = new LinkedHashSet<>(run);
+		ArrayDeque<Integer> queue = new ArrayDeque<>(run);
+		int foot = grid.y(run.getFirst());
+		while (!queue.isEmpty()) {
+			int i = queue.poll();
+			for (int[] step : AROUND) {
+				int x = grid.x(i) + step[0], y = grid.y(i) + step[1], z = grid.z(i) + step[2];
+				if (!grid.across(x, z)) continue;
+				int next = grid.index(x, y, z);
+				if (whole.contains(next) || !pillarPart(x, y, z) && !sidestep(x, y, z)) continue;
+				Trait trait = grid.at(x, y, z);
+				// A bump in the ground beside the foot is the ground's
+				if (y <= foot && !trait.crafted() && !trait.foreign()) continue;
+				whole.add(next);
+				if (whole.size() > MOST_CLEANED) return List.copyOf(run);
+				queue.add(next);
+			}
 		}
-		return true;
+		List<Integer> cells = List.copyOf(whole);
+		return cells.size() > 2 * tall(cells) ? List.copyOf(run) : cells;
+	}
+
+	private static String a(String name) {
+		return ("aeiou".indexOf(name.charAt(0)) >= 0 ? "an " : "a ") + name;
+	}
+
+	private int tall(List<Integer> cells) {
+		return cells.stream().mapToInt(grid::y).max().orElseThrow() - cells.stream().mapToInt(grid::y).min().orElseThrow() + 1;
+	}
+
+	private boolean pillarPart(int x, int y, int z) {
+		return pillarBlock(x, y, z) && closedSides(x, y, z).isEmpty();
+	}
+
+	/** One of exactly two side by side, with open air round the pair. */
+	private boolean sidestep(int x, int y, int z) {
+		if (!pillarBlock(x, y, z)) return false;
+		List<int[]> closed = closedSides(x, y, z);
+		if (closed.size() != 1) return false;
+		int nx = x + closed.getFirst()[0], nz = z + closed.getFirst()[2];
+		return pillarBlock(nx, y, nz) && closedSides(nx, y, nz).size() == 1;
+	}
+
+	private boolean pillarBlock(int x, int y, int z) {
+		Trait trait = grid.at(x, y, z);
+		return trait != null && !gone(x, y, z) && !(grid.inside(x, y, z) && pointedAt[grid.index(x, y, z)])
+			&& trait.solidBlock() && !trait.marker() && !trait.natural() && (trait.suspect() || trait.crafted());
+	}
+
+	private List<int[]> closedSides(int x, int y, int z) {
+		List<int[]> closed = new ArrayList<>();
+		for (int[] side : SIDES) if (!empty(x + side[0], y, z + side[2])) closed.add(side);
+		return closed;
+	}
+
+	/** Something other than itself rests on it: a post under a floor or a roof, not a climb. */
+	private boolean holdsSomething(List<Integer> cells) {
+		Set<Integer> own = Set.copyOf(cells);
+		for (int i : cells) {
+			int x = grid.x(i), y = grid.y(i) + 1, z = grid.z(i);
+			if (!own.contains(grid.index(x, y, z)) && !empty(x, y, z)) return true;
+		}
+		return false;
+	}
+
+	/** Also for cells above and below the box. */
+	private Trait there(int i) {
+		return grid.at(grid.x(i), grid.y(i), grid.z(i));
 	}
 
 	/**
@@ -169,31 +255,49 @@ public final class Patterns {
 	/**
 	 * Patches of a block that does not belong here, or that the reporter named, sitting out in the open.
 	 * Junk is cleaned up to a size; anything else foreign is only pointed at, since a build is foreign too.
-	 * What was already left as something else stays left: a tower somebody meant is no splotch.
+	 * What was already left as something else stays left: a tower somebody meant is no splotch. What grows
+	 * here too is only ever pointed at, and only when the report does: logs with no tree, a heap of amethyst.
 	 */
 	private void splotches() {
 		boolean[] seen = new boolean[grid.size()];
+		Map<String, List<Integer>> natural = new LinkedHashMap<>();
 		for (int start = 0; start < grid.size(); start++) {
 			Trait first = grid.at(start);
-			if (seen[start] || taken[start] || pointedAt[start] || first == null || !first.solidBlock() || first.marker() || first.natural()
-				|| !(first.foreign() || first.named())) continue;
+			if (seen[start] || taken[start] || pointedAt[start] || first == null || !first.solidBlock() || first.marker()
+				|| !(first.named() || first.foreign() && !first.natural())) continue;
 			String id = first.id();
 			Body body = flood(start, seen, Integer.MAX_VALUE, i -> {
 				Trait trait = grid.at(i);
 				return trait != null && !taken[i] && !pointedAt[i] && trait.id().equals(id);
 			}, AROUND);
+			if (first.natural()) {
+				if (!touchesLeaves(body.cells)) natural.computeIfAbsent(first.name(), name -> new ArrayList<>()).addAll(body.cells);
+				continue;
+			}
 			if (exposed(body.cells) < LEAST_EXPOSED) continue;
 			String name = first.name();
 			int size = body.cells.size();
 			if (nearBuild(body.cells)) {
 				leave(new Findings.Group(size + " " + name + " next to a build", name + " next to builds", cells(body.cells)));
 			} else if ((first.junk() && size <= LARGEST_SPLOTCH) || (first.named() && size <= LARGEST_NAMED_SPECK)) {
-				take(new Findings.Group("a " + name + " splotch", name + " splotches", cells(body.cells)));
+				take(new Findings.Group(a(name) + " splotch", name + " splotches", cells(body.cells)));
 			} else {
 				String why = first.foreign() ? " that does not belong here" : " the report names";
 				leave(new Findings.Group(size + " " + name + why, "patches of " + name, cells(body.cells)));
 			}
 		}
+		natural.forEach((name, cells) -> leave(new Findings.Group(cells.size() + " " + name + " the report points at",
+			"patches of " + name, cells(cells))));
+	}
+
+	private boolean touchesLeaves(List<Integer> cells) {
+		for (int i : cells) {
+			for (int[] step : AROUND) {
+				Trait trait = grid.at(grid.x(i) + step[0], grid.y(i) + step[1], grid.z(i) + step[2]);
+				if (trait != null && trait.leaves()) return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -211,7 +315,7 @@ public final class Patterns {
 				Trait trait = grid.at(i);
 				natural |= trait.natural();
 				marker |= trait.marker();
-				suspect &= trait.suspect();
+				suspect &= trait.suspect() || pillarsNamed && trait.crafted();
 			}
 			if (natural) continue;
 			if (marker) leave(new Findings.Group("a floating build", "floating builds", cells(body.cells)));
@@ -313,7 +417,7 @@ public final class Patterns {
 
 	private String commonest(List<Integer> cells) {
 		Map<String, Integer> counts = new HashMap<>();
-		for (int i : cells) counts.merge(grid.at(grid.x(i), grid.y(i), grid.z(i)).name(), 1, Integer::sum);
+		for (int i : cells) counts.merge(there(i).name(), 1, Integer::sum);
 		return counts.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
 	}
 

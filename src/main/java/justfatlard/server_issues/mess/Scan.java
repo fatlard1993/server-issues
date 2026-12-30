@@ -38,7 +38,7 @@ public final class Scan {
 	static final int FOREIGN_RATIO = 20;
 	static final int FEWEST_FOREIGN = 3;
 
-	private static final Set<Block> JUNK = Set.of(Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.GRASS_BLOCK,
+	static final Set<Block> JUNK = Set.of(Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.GRASS_BLOCK,
 		Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.COBBLED_DEEPSLATE, Blocks.NETHERRACK, Blocks.GRAVEL, Blocks.SAND,
 		Blocks.RED_SAND, Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.COBWEB);
 	private static final List<TagKey<Block>> MARKER_TAGS = List.of(BlockTags.DOORS, BlockTags.TRAPDOORS, BlockTags.RAILS,
@@ -55,16 +55,24 @@ public final class Scan {
 
 	/** The box read, where its corner sits in the world, and the state behind each trait. */
 	public record Result(ServerLevel level, BlockPos corner, Grid grid, List<BlockState> states, Findings findings,
-			List<Count> commonest, int sampled) {
+			Further further, boolean pillarsNamed, List<Count> commonest, int sampled) {
 		public BlockPos at(int cell) {
 			return corner.offset(grid.x(cell), grid.y(cell), grid.z(cell));
 		}
 	}
 
+	/** A shape found past the box, by where it is in the world. */
+	public record Placed(String one, String many, List<BlockPos> at) {}
+
+	/** Pillars further out: those that read as mess, and those that might be somebody's. */
+	public record Further(List<Placed> mess, List<Placed> unsure) {
+		static final Further NOT_LOOKED = new Further(List.of(), List.of());
+	}
+
 	/** How much of a block there is close by, and how often it turns up in the ground around. */
 	public record Count(String id, int near, double sampledShare, boolean foreign, boolean named) {}
 
-	public static Result around(ServerLevel level, BlockPos at, String description) {
+	public static Result around(ServerLevel level, BlockPos at, String description, String lookingAt) {
 		int bottom = Math.max(level.getMinY(), at.getY() - BELOW);
 		int top = Math.min(level.getMaxY(), at.getY() + ABOVE);
 		int sx = 2 * REACH + 1, sy = top - bottom + 1, sz = 2 * REACH + 1;
@@ -115,6 +123,7 @@ public final class Scan {
 			}
 		}
 
+		int sampledTotal = sampledCells;
 		String words = description.toLowerCase(Locale.ROOT);
 		Map<Block, Count> counts = new IdentityHashMap<>();
 		for (Map.Entry<Block, Integer> entry : near.entrySet()) {
@@ -123,7 +132,7 @@ public final class Scan {
 			double sampledShare = sampledCells == 0 ? 0 : (double) sampled.getOrDefault(block, 0) / sampledCells;
 			boolean foreign = sampledCells >= FEWEST_SAMPLED && entry.getValue() >= FEWEST_FOREIGN
 				&& sampledShare * FOREIGN_RATIO < nearShare;
-			counts.put(block, new Count(id(block), entry.getValue(), sampledShare, foreign, named(block, words)));
+			counts.put(block, new Count(id(block), entry.getValue(), sampledShare, foreign, named(block, words, lookingAt)));
 		}
 
 		Trait[] traits = new Trait[states.size()];
@@ -136,19 +145,26 @@ public final class Scan {
 			BlockState state = level.getBlockState(there);
 			Block block = state.getBlock();
 			// Not seen close by, it cannot be common here, so it is never foreign.
-			Count count = counts.getOrDefault(block, new Count(id(block), 0, 0, false, named(block, words)));
+			Count count = counts.getOrDefault(block, new Count(id(block), 0, 0, false, named(block, words, lookingAt)));
 			return trait(level, there, state, count);
 		});
-		Findings findings = Patterns.find(grid, PILLAR_WORDS.matcher(words).find());
+		boolean pillarsNamed = PILLAR_WORDS.matcher(words).find();
+		Findings findings = Patterns.find(grid, pillarsNamed);
+		// Where there is one there are often more, too far off for the player to stand at each.
+		Further further = pillarsNamed || findings.cleaned().stream().anyMatch(group -> group.one().endsWith(" pillar"))
+			? FarPillars.around(level, at, block -> counts.getOrDefault(block,
+				new Count(id(block), 0, (double) sampled.getOrDefault(block, 0) / Math.max(1, sampledTotal),
+					false, named(block, words, lookingAt))), corner, grid)
+			: Further.NOT_LOOKED;
 		List<Count> commonest = counts.values().stream()
 			.filter(count -> !count.id().endsWith("air"))
 			.sorted((a, b) -> Integer.compare(b.near(), a.near()))
 			.limit(24)
 			.toList();
-		return new Result(level, corner, grid, List.copyOf(states), findings, commonest, sampledCells);
+		return new Result(level, corner, grid, List.copyOf(states), findings, further, pillarsNamed, commonest, sampledCells);
 	}
 
-	private static Trait trait(ServerLevel level, BlockPos at, BlockState state, Count count) {
+	static Trait trait(ServerLevel level, BlockPos at, BlockState state, Count count) {
 		String id = id(state.getBlock());
 		FluidState fluidState = state.getFluidState();
 		Trait.Fluid fluid = !(state.getBlock() instanceof LiquidBlock) ? Trait.Fluid.NONE
@@ -158,23 +174,32 @@ public final class Scan {
 		boolean ground = state.is(BlockTags.DIRT);
 		boolean marker = state.hasBlockEntity() || !ground && MARKER_TAGS.stream().anyMatch(state::is)
 			|| MARKER_WORDS.stream().anyMatch(id::contains);
-		boolean natural = state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.SPELEOTHEMS)
-			|| NATURAL_WORDS.stream().anyMatch(id::contains);
+		boolean natural = natural(state.getBlock());
 		boolean open = state.isAir() || state.canBeReplaced() || state.getCollisionShape(level, at).isEmpty();
 		return new Trait(id, state.getBlock().getName().getString().toLowerCase(Locale.ROOT), open, fluid,
 			fluid != Trait.Fluid.NONE && fluidState.isSource(), JUNK.contains(state.getBlock()), state.is(Blocks.TNT), fire,
-			FIRE_KEEPERS.stream().anyMatch(state::is), marker, natural, count.foreign(), count.named());
+			FIRE_KEEPERS.stream().anyMatch(state::is), marker, natural, count.foreign(), count.named(),
+			state.is(BlockTags.PLANKS), state.is(BlockTags.LEAVES));
+	}
+
+	private static boolean natural(Block block) {
+		BlockState state = block.defaultBlockState();
+		return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.SPELEOTHEMS)
+			|| NATURAL_WORDS.stream().anyMatch(id(block)::contains);
 	}
 
 	/**
 	 * The reporter's words name a block by its id or its name, as a whole word, so "cobblestone" does not
-	 * name stone. A few words players use for the thing and not the block count too.
+	 * name stone. A few words players use for the thing and not the block count too. What grows here is
+	 * named by its short name, a letter out ("amathyst"), or by being looked at as well: it is only ever
+	 * pointed at and never cleaned, so a wrong guess costs a line in the account.
 	 */
-	private static boolean named(Block block, String words) {
+	private static boolean named(Block block, String words, String lookingAt) {
 		String id = BuiltInRegistries.BLOCK.getKey(block).getPath();
 		String spoken = id.replace('_', ' ');
 		String name = block.getName().getString().toLowerCase(Locale.ROOT);
 		if (says(words, spoken) || says(words, name)) return true;
+		if (natural(block) && (id(block).equals(lookingAt) || Misspelt.says(words, spoken.replaceFirst(" block$", "")))) return true;
 		return switch (id) {
 			case "cobblestone", "cobbled_deepslate", "mossy_cobblestone" -> says(words, "cobble");
 			case "water" -> says(words, "flood") || says(words, "flooded") || says(words, "flooding");

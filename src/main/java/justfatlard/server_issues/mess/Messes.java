@@ -86,16 +86,19 @@ public final class Messes {
 		}
 		lastSent.put(player.getUUID(), now);
 
-		Scan.Result scan = Scan.around(level, at, message);
+		Scan.Result scan = Scan.around(level, at, message, lookingAt);
 		Findings findings = scan.findings();
+		List<Scan.Placed> further = further(scan);
 		boolean cleaning = onMess != Settings.OnMess.REPORT;
-		int cleaned = cleaning && !findings.cleaned().isEmpty()
-			? Cleanup.clear(level, positions(scan, findings.cleaned()), number, "the mod", "seen in the mess report")
+		List<BlockPos> clearing = positions(scan, findings.cleaned());
+		for (Scan.Placed pillar : further) clearing.addAll(pillar.at());
+		int cleaned = cleaning && !clearing.isEmpty()
+			? Cleanup.clear(level, clearing, number, "the mod", "seen in the mess report")
 			: 0;
-		Path account = write(number, name, dimension, at, message, scan, cleaning, cleaned);
+		Path account = write(number, name, dimension, at, message, scan, further, cleaning, cleaned);
 
 		Settings settings = Settings.get();
-		boolean unsettled = !findings.left().isEmpty() || findings.cleaned().isEmpty();
+		boolean unsettled = !findings.left().isEmpty() || clearing.isEmpty();
 		boolean toClaude = unsettled && settings != null
 			&& (onMess == Settings.OnMess.INVESTIGATE || onMess == Settings.OnMess.FIX);
 		if (toClaude) {
@@ -107,23 +110,42 @@ public final class Messes {
 
 		Main.LOGGER.info("[{}] #{} mess{} from {} at {} {} {}: {} (cleaned {})", Main.MOD_ID, number,
 			sentAs == null ? "" : " (sent as " + sentAs + ")", name, at.getX(), at.getY(), at.getZ(), message, cleaned);
-		source.sendSuccess(() -> Component.literal((note == null ? "" : note + " ") + reply(number, findings, cleaning, cleaned, toClaude))
+		source.sendSuccess(() -> Component.literal((note == null ? "" : note + " ") + reply(number, findings, further, cleaning, cleaned, toClaude))
 			.withStyle(ChatFormatting.GREEN), false);
 		return number;
 	}
 
-	private static String reply(int number, Findings findings, boolean cleaning, int cleaned, boolean toClaude) {
+	/**
+	 * The pillars further out to clean with the rest: all of them that read as mess when the player spoke of
+	 * pillars, up to what one report cleans, and none when they spoke of something else.
+	 */
+	private static List<Scan.Placed> further(Scan.Result scan) {
+		if (!scan.pillarsNamed()) return List.of();
+		int room = Patterns.MOST_CLEANED - scan.findings().cleanedBlocks();
+		List<Scan.Placed> taking = new ArrayList<>();
+		for (Scan.Placed pillar : scan.further().mess()) {
+			if (pillar.at().size() > room) continue;
+			room -= pillar.at().size();
+			taking.add(pillar);
+		}
+		return taking;
+	}
+
+	private static String reply(int number, Findings findings, List<Scan.Placed> further, boolean cleaning, int cleaned,
+			boolean toClaude) {
+		List<Findings.Group> seen = new ArrayList<>(findings.cleaned());
+		for (Scan.Placed pillar : further) seen.add(new Findings.Group(pillar.one(), pillar.many(), new int[0]));
 		StringBuilder reply = new StringBuilder("Thanks! Mess #" + number + " saved for the admins.");
 		if (cleaned > 0) {
 			reply.append(" Cleaned up ").append(cleaned).append(cleaned == 1 ? " block: " : " blocks: ")
-				.append(Findings.summary(findings.cleaned())).append('.');
+				.append(Findings.summary(seen)).append(further.isEmpty() ? "." : ", " + further.size() + " of them further off.");
 		} else if (cleaned < 0) {
 			reply.append(" The cleanup could not be written down, so nothing was cleaned.");
-		} else if (!cleaning && !findings.cleaned().isEmpty()) {
-			reply.append(" Seen: ").append(Findings.summary(findings.cleaned())).append('.');
+		} else if (!cleaning && !seen.isEmpty()) {
+			reply.append(" Seen: ").append(Findings.summary(seen)).append('.');
 		}
 		if (!findings.left().isEmpty()) reply.append(" Left for a closer look: ").append(Findings.summary(findings.left())).append('.');
-		else if (findings.cleaned().isEmpty()) reply.append(" Nothing here looked like a mess to it, so your words are what the admins go on.");
+		else if (seen.isEmpty()) reply.append(" Nothing here looked like a mess to it, so your words are what the admins go on.");
 		if (toClaude) reply.append(" Claude is taking a look.");
 		return reply.toString();
 	}
@@ -225,7 +247,7 @@ public final class Messes {
 	 * further out, what was cleaned and what was left with where, and a map from above of what is there now.
 	 */
 	private static Path write(int number, String name, String dimension, BlockPos at, String message, Scan.Result scan,
-			boolean cleaning, int cleaned) {
+			List<Scan.Placed> further, boolean cleaning, int cleaned) {
 		Findings findings = scan.findings();
 		StringBuilder out = new StringBuilder();
 		out.append("# Mess #").append(number).append("\n\n")
@@ -248,6 +270,8 @@ public final class Messes {
 		groups(out, scan, findings.cleaned());
 		out.append("\n## Left for a person to judge\n\n");
 		groups(out, scan, findings.left());
+		out.append("\n## Pillars further out\n\n");
+		further(out, scan, further, cleaning && cleaned >= 0);
 		out.append("\n## From above, now\n\nThe highest block in each column of the scan, north at the top, west at the left. ")
 			.append("The reporter stood at @.\n\n```\n");
 		map(out, scan, at);
@@ -263,21 +287,38 @@ public final class Messes {
 		return file;
 	}
 
+	private static void further(StringBuilder out, Scan.Result scan, List<Scan.Placed> taken, boolean cleaning) {
+		if (scan.further() == Scan.Further.NOT_LOOKED) {
+			out.append("Not looked for: the report speaks of none and there was none close by.\n");
+			return;
+		}
+		out.append("In the loaded chunks up to ").append(FarPillars.REACH_CHUNKS).append(" chunks away, five or more high.\n\n");
+		if (scan.further().mess().isEmpty() && scan.further().unsure().isEmpty()) out.append("Nothing.\n");
+		for (Scan.Placed pillar : scan.further().mess()) {
+			placed(out, pillar.one() + (!taken.contains(pillar) ? ", left where it is"
+				: cleaning ? ", cleaned with the rest" : ", would be cleaned"), pillar.at());
+		}
+		for (Scan.Placed pillar : scan.further().unsure()) placed(out, pillar.one() + ", left where it is", pillar.at());
+	}
+
 	private static void groups(StringBuilder out, Scan.Result scan, List<Findings.Group> groups) {
 		if (groups.isEmpty()) {
 			out.append("Nothing.\n");
 			return;
 		}
 		for (Findings.Group group : groups) {
-			List<BlockPos> at = Arrays.stream(group.cells()).mapToObj(scan::at).toList();
-			BlockPos low = at.stream().reduce((a, b) -> new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()))).orElseThrow();
-			BlockPos high = at.stream().reduce((a, b) -> new BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()))).orElseThrow();
-			out.append("- ").append(group.one()).append(", ").append(at.size()).append(at.size() == 1 ? " block" : " blocks")
-				.append(", within ").append(low.toShortString()).append(" to ").append(high.toShortString()).append(": ");
-			out.append(String.join("; ", at.stream().limit(POSITIONS_LISTED).map(BlockPos::toShortString).toList()));
-			if (at.size() > POSITIONS_LISTED) out.append("; and ").append(at.size() - POSITIONS_LISTED).append(" more");
-			out.append('\n');
+			placed(out, group.one(), Arrays.stream(group.cells()).mapToObj(scan::at).toList());
 		}
+	}
+
+	private static void placed(StringBuilder out, String what, List<BlockPos> at) {
+		BlockPos low = at.stream().reduce((a, b) -> new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()))).orElseThrow();
+		BlockPos high = at.stream().reduce((a, b) -> new BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()))).orElseThrow();
+		out.append("- ").append(what).append(", ").append(at.size()).append(at.size() == 1 ? " block" : " blocks")
+			.append(", within ").append(low.toShortString()).append(" to ").append(high.toShortString()).append(": ");
+		out.append(String.join("; ", at.stream().limit(POSITIONS_LISTED).map(BlockPos::toShortString).toList()));
+		if (at.size() > POSITIONS_LISTED) out.append("; and ").append(at.size() - POSITIONS_LISTED).append(" more");
+		out.append('\n');
 	}
 
 	private static final String GLYPHS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";

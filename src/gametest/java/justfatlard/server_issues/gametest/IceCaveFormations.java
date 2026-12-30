@@ -39,7 +39,7 @@ public final class IceCaveFormations implements FabricClientGameTest {
 						level.setBlock(pos, pillars[p].defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 					}
 				}
-				Scan.Result result = Scan.around(level, ground.above(), "a pillar of icicle, a pillar of ice crystal and a pillar of glowstone");
+				Scan.Result result = Scan.around(level, ground.above(), "a pillar of icicle, a pillar of ice crystal and a pillar of glowstone", "");
 				StringBuilder names = new StringBuilder();
 				for (Findings.Group group : result.findings().cleaned()) {
 					Arrays.stream(group.cells()).mapToObj(cell -> result.grid().at(cell).id()).distinct()

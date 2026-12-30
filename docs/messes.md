@@ -2,13 +2,15 @@
 
 `/mess` is a report like the others, and the mod also looks at the ground around the player: 16 blocks each way, from 12 below to 24 above. It compares what is there with a sample of the ground out to 48 blocks, so it can tell a block that was brought (netherrack in a plains) from one that belongs (dirt in that same plains). Then it looks for the shapes mess and grief leave:
 
-- pillars: one block wide, nothing beside them, three or more high (two when the player says pillar or tower), of dirt, cobblestone, netherrack and the like, or of a block that does not belong here. One that goes on past where the mod looks is followed to its foot and its top;
+- pillars: one block wide, nothing beside them, three or more high (two when the player says pillar or tower), of dirt, cobblestone, netherrack and the like, or of a block that does not belong here. One that goes on past where the mod looks is followed to its foot and its top, and past a step to the side. Planks count wherever they stand, but a plank pillar is cleaned only when it stands five high (three when the player says pillar or tower) with nothing resting on it, since it may be a post;
 - splotches of a block that does not belong, sitting out in the open (buried blobs are left, since that is how natural ones sit);
 - small clumps floating free, often all that is left after towering down;
 - lava or water poured out: a few sources with most of it flowing, when that fluid does not belong here or the player named it;
 - fire, unless it burns on something meant to keep it lit, like netherrack; and TNT.
 
-It cleans a match only when nothing about it says a builder meant it: a door, bed, stairs, slab, fence, torch, glass or anything holding contents within two blocks keeps it, and so does being a tree, cactus, bamboo, dripstone, an icicle or ice crystal and other things that grow in shapes that look placed. A block the player names (`/mess someone covered my field in sand`) counts as out of place even where it is common, but alone only cleans specks of a few blocks. One report cleans 4096 blocks at most. The player hears what was cleaned and what was left for a closer look.
+It cleans a match only when nothing about it says a builder meant it: a door, bed, stairs, slab, fence, torch, glass or anything holding contents within two blocks keeps it, and so does being a tree, cactus, bamboo, dripstone, an icicle or ice crystal and other things that grow in shapes that look placed. A block the player names (`/mess someone covered my field in sand`) counts as out of place even where it is common, but alone only cleans specks of a few blocks. What grows here too, like logs and amethyst, is never cleaned, but when the player names it (a letter out is fine) or is looking at it, the report says where it is, trees left out. One report cleans 4096 blocks at most. The player hears what was cleaned and what was left for a closer look.
+
+Pillars seldom come alone, so when the player says pillar or tower, the mod also looks through the loaded chunks up to four away, from 32 blocks below to 96 above. Out there it cleans only pillars five or more high with nothing resting on them and no sign of a builder, and none made of what the ground there is made of. When the player spoke of something else but there was a pillar close by, the ones further off are written down and left.
 
 Whatever looks wrong but might be someone's work is left alone and written down. Holes dug or blown in a build cannot be put back from a report, since nothing remembers what stood there. An op can clean the rest by hand, and put back anything cleaned by mistake.
 
@@ -16,7 +18,7 @@ A player can send one mess report a minute; an op as many as they like.
 
 ## For server owners
 
-Each mess report gets an account in `server-issues-messes/<number>.md` in the server's folder: the blocks around and how common each is further out, what was cleaned and what was left with their coordinates, and a map from above.
+Each mess report gets an account in `server-issues-messes/<number>.md` in the server's folder: the blocks around and how common each is further out, what was cleaned and what was left with their coordinates, the pillars further out, and a map from above.
 
 Ops clean the rest by hand, and take back any cleaning:
 

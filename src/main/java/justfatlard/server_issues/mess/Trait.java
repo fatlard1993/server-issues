@@ -11,9 +11,12 @@ package justfatlard.server_issues.mess;
  * @param natural grows or generates in shapes that look placed: trees, cactus, bamboo, dripstone, icicles, ice crystals
  * @param foreign far commoner here than in the ground around, so it was brought
  * @param named the reporter's words name it
+ * @param crafted planks: never the ground's own, but a builder's as often as a climber's
+ * @param leaves holds a tree together: logs touching it are the tree's
  */
 public record Trait(String id, String name, boolean open, Fluid fluid, boolean source, boolean junk, boolean tnt,
-		boolean fire, boolean keepsFire, boolean marker, boolean natural, boolean foreign, boolean named) {
+		boolean fire, boolean keepsFire, boolean marker, boolean natural, boolean foreign, boolean named,
+		boolean crafted, boolean leaves) {
 
 	public enum Fluid { NONE, WATER, LAVA }
 

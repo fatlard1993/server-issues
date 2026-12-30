@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.Set;
 
 /**
@@ -30,6 +31,8 @@ public final class Patterns {
 	static final int LARGEST_SPILL = 512;
 	static final int MOST_CLEANED = 4096;
 	static final int BUILD_REACH = 2;
+	/** A village sets cobblestone, plain and mossy, one at a time into the ground its paths cross. */
+	private static final String LAID_PATH = "minecraft:dirt_path";
 	/** Half a clump must face open air: natural blobs sit buried in stone, dropped blocks sit out in the open. */
 	static final double LEAST_EXPOSED = 0.5;
 
@@ -279,6 +282,8 @@ public final class Patterns {
 			int size = body.cells.size();
 			if (nearBuild(body.cells)) {
 				leave(new Findings.Group(size + " " + name + " next to a build", name + " next to builds", cells(body.cells)));
+			} else if (near(body.cells, trait -> trait.id().equals(LAID_PATH))) {
+				leave(new Findings.Group(size + " " + name + " next to a path", name + " next to paths", cells(body.cells)));
 			} else if ((first.junk() && size <= LARGEST_SPLOTCH) || (first.named() && size <= LARGEST_NAMED_SPECK)) {
 				take(new Findings.Group(a(name) + " splotch", name + " splotches", cells(body.cells)));
 			} else {
@@ -355,13 +360,17 @@ public final class Patterns {
 	}
 
 	private boolean nearBuild(List<Integer> cells) {
+		return near(cells, Trait::marker);
+	}
+
+	private boolean near(List<Integer> cells, Predicate<Trait> what) {
 		for (int i : cells) {
 			int x = grid.x(i), y = grid.y(i), z = grid.z(i);
 			for (int dx = -BUILD_REACH; dx <= BUILD_REACH; dx++)
 				for (int dy = -BUILD_REACH; dy <= BUILD_REACH; dy++)
 					for (int dz = -BUILD_REACH; dz <= BUILD_REACH; dz++) {
 						Trait trait = grid.at(x + dx, y + dy, z + dz);
-						if (trait != null && trait.marker()) return true;
+						if (trait != null && what.test(trait)) return true;
 					}
 		}
 		return false;

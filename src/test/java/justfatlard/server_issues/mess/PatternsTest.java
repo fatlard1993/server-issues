@@ -105,6 +105,18 @@ class PatternsTest {
 	}
 
 	@Test
+	void aCobbleLaidInAVillagesPathStaysAndOneInTheGrassIsCleaned() {
+		for (int x = 0; x < WIDE; x++) for (int z = 0; z < WIDE; z++) column(x, z, -20, 3, STONE);
+		world.put(List.of(3, 3, 3), new Trait("minecraft:mossy_cobblestone", "mossy cobblestone", false, Trait.Fluid.NONE, false, true,
+			false, false, false, false, false, true, false, false, false));
+		assertEquals(1, Patterns.find(grid(), false).cleaned().size(), "one dropped in the open is mess");
+		world.put(List.of(5, 3, 4), trait("minecraft:dirt_path", false, false, false, false));
+		Findings findings = Patterns.find(grid(), false);
+		assertTrue(findings.cleaned().isEmpty(), "taken out of the square: " + findings.cleaned());
+		assertEquals(1, findings.left().size(), "left without a word");
+	}
+
+	@Test
 	void aPillarInsideTheBoxIsAsItWas() {
 		column(3, 3, 2, 6, DIRT);
 		Grid grid = grid();

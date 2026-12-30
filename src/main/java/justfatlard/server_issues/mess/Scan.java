@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -87,7 +88,7 @@ public final class Scan {
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int x = 0; x < sx; x++) {
 			for (int z = 0; z < sz; z++) {
-				boolean loaded = level.isLoaded(pos.set(corner.getX() + x, bottom, corner.getZ() + z));
+				boolean loaded = ready(level, pos.set(corner.getX() + x, bottom, corner.getZ() + z));
 				for (int y = 0; y < sy; y++) {
 					int cell = (y * sz + z) * sx + x;
 					if (!loaded) {
@@ -115,7 +116,7 @@ public final class Scan {
 		for (int dx = -SAMPLED_REACH; dx <= SAMPLED_REACH; dx += SAMPLE_STEP_ACROSS) {
 			for (int dz = -SAMPLED_REACH; dz <= SAMPLED_REACH; dz += SAMPLE_STEP_ACROSS) {
 				if (Math.abs(dx) <= REACH && Math.abs(dz) <= REACH) continue;
-				if (!level.isLoaded(pos.set(at.getX() + dx, bottom, at.getZ() + dz))) continue;
+				if (!ready(level, pos.set(at.getX() + dx, bottom, at.getZ() + dz))) continue;
 				for (int y = bottom; y <= top; y += SAMPLE_STEP_UP) {
 					sampled.merge(level.getBlockState(pos.set(at.getX() + dx, y, at.getZ() + dz)).getBlock(), 1, Integer::sum);
 					sampledCells++;
@@ -141,7 +142,7 @@ public final class Scan {
 		}
 		Grid grid = new Grid(sx, sy, sz, cells, traits, (x, y, z) -> {
 			BlockPos there = corner.offset(x, y, z);
-			if (!level.isLoaded(there)) return null;
+			if (!ready(level, there)) return null;
 			BlockState state = level.getBlockState(there);
 			Block block = state.getBlock();
 			// Not seen close by, it cannot be common here, so it is never foreign.
@@ -162,6 +163,12 @@ public final class Scan {
 			.limit(24)
 			.toList();
 		return new Result(level, corner, grid, List.copyOf(states), findings, further, pillarsNamed, commonest, sampledCells);
+	}
+
+	/** Loaded also says yes to land only asked for, and reading that holds the whole server until it is made. */
+	static boolean ready(ServerLevel level, BlockPos pos) {
+		return level.isLoaded(pos) && level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
+			SectionPos.blockToSectionCoord(pos.getZ())) != null;
 	}
 
 	static Trait trait(ServerLevel level, BlockPos at, BlockState state, Count count) {

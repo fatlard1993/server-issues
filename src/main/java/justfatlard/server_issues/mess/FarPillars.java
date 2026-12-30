@@ -84,7 +84,7 @@ final class FarPillars {
 			if (!level.getBlockState(there).isCollisionShapeFullBlock(level, there)) return false;
 			for (int side = 0; side < 4; side++) {
 				BlockPos beside = there.offset(side == 0 ? 1 : side == 1 ? -1 : 0, 0, side == 2 ? 1 : side == 3 ? -1 : 0);
-				if (!level.isLoaded(beside) || !level.getBlockState(beside).getCollisionShape(level, beside).isEmpty()) return false;
+				if (!Scan.ready(level, beside) || !level.getBlockState(beside).getCollisionShape(level, beside).isEmpty()) return false;
 			}
 		}
 		return true;
@@ -95,7 +95,7 @@ final class FarPillars {
 		int across = 2 * ROOM + 1, up = 2 * ROOM_UP + 1;
 		Grid.Outside world = (x, y, z) -> {
 			BlockPos there = corner.offset(x, y, z);
-			if (!level.isLoaded(there)) return null;
+			if (!Scan.ready(level, there)) return null;
 			BlockState state = level.getBlockState(there);
 			return Scan.trait(level, there, state, counts.apply(state.getBlock()));
 		};

@@ -231,4 +231,55 @@ class PatternsTest {
 		assertTrue(Misspelt.oneLetterOut("amehyst", "amethyst"));
 		assertFalse(Misspelt.oneLetterOut("amathist", "amethyst"));
 	}
+
+	private static Trait brought(String id, boolean junk) {
+		return new Trait(id, id, false, Trait.Fluid.NONE, false, junk, false, false, false, false, false, true, false, false, false);
+	}
+
+	@Test
+	void hayTwoHighInAVillageStays() {
+		ground();
+		column(3, 3, 1, 2, brought("hay bale", false));
+		assertEquals(List.of(), Patterns.find(grid(), true).cleaned());
+		column(3, 3, 1, 5, brought("hay bale", false));
+		assertEquals(1, Patterns.find(grid(), false).cleaned().size(), "five high it is somebody's climb");
+	}
+
+	@Test
+	void netherrackAmongMuchMoreOfItIsTheLandsAndALoneTowerIsNot() {
+		Trait netherrack = brought("netherrack", true);
+		ground();
+		column(3, 3, 1, 5, netherrack);
+		assertEquals(1, Patterns.find(grid(), false).cleaned().size(), "a tower on bare ground");
+		for (int x = 0; x < WIDE; x++) for (int z = 0; z < WIDE; z++) column(x, z, 0, 1, netherrack);
+		assertEquals(List.of(), Patterns.find(grid(), false).cleaned(), "the same standing in a patch of it");
+		column(3, 3, 2, 14, netherrack);
+		assertEquals(1, Patterns.find(grid(), false).cleaned().size(), "higher than any patch stands");
+	}
+
+	@Test
+	void grassOnTheEarthItGrewFromStays() {
+		for (int x = 0; x < WIDE; x++) for (int z = 0; z < WIDE; z++) column(x, z, 0, 0, trait("dirt-slab:dirt_slab", false, false, false, false));
+		column(3, 3, 1, 1, brought("grass_block", true));
+		assertEquals(List.of(), Patterns.find(grid(), false).cleaned());
+	}
+
+	@Test
+	void waterByABuildStaysUnlessTheReportIsAboutWater() {
+		for (boolean named : new boolean[] {false, true}) {
+			ground();
+			column(3, 3, 4, 4, new Trait("water", "water", true, Trait.Fluid.WATER, true, false, false, false, false, false, false, true, named, false, false));
+			column(3, 3, 1, 3, new Trait("water", "water", true, Trait.Fluid.WATER, false, false, false, false, false, false, false, true, named, false, false));
+			column(5, 3, 1, 1, trait("stairs", false, false, true, false));
+			assertEquals(named ? 1 : 0, Patterns.find(grid(), false).cleaned().size(), named ? "a flood" : "a well");
+		}
+	}
+
+	@Test
+	void soulFireIsNoMess() {
+		ground();
+		column(3, 3, 1, 1, trait("soul_fire", true, false, false, true));
+		column(5, 5, 1, 1, FIRE);
+		assertEquals(1, Patterns.find(grid(), false).cleaned().getFirst().cells().length);
+	}
 }

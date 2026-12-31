@@ -21,9 +21,14 @@ public final class Patterns {
 	static final int SHORTEST_PILLAR = 3;
 	/** When the reporter says pillar or tower, a stub of two counts too. */
 	static final int SHORTEST_NAMED_PILLAR = 2;
-	/** A plank post may be a builder's, so on nothing but its shape it has to stand this high. */
+	/** A post of anything but what players drop may be a builder's or a village's, so on nothing but its shape it has to stand this high. */
 	static final int SHORTEST_CAUTIOUS_PILLAR = 5;
 	static final int LARGEST_FLOATING = 64;
+	/** This much more of a block close by, where there is next to none further out, is a patch of the land's own: a ruined portal's netherrack. */
+	static final int PATCH = 40;
+	static final int PATCH_REACH = 7;
+	/** Nothing in a patch stands this high by itself. */
+	static final int TALLER_THAN_A_PATCH = 10;
 	static final int LARGEST_SPLOTCH = 64;
 	/** A block the reporter named but nothing else marks as mess is cleaned only in specks this small. */
 	static final int LARGEST_NAMED_SPECK = 4;
@@ -87,6 +92,8 @@ public final class Patterns {
 			if (trait == null || !trait.fire()) continue;
 			int x = grid.x(i), y = grid.y(i), z = grid.z(i);
 			Trait below = grid.at(x, y - 1, z);
+			// It never spreads, and only burns where it was set or made.
+			if (trait.id().endsWith("soul_fire") && !gone(x, y - 1, z)) continue;
 			if (below != null && below.keepsFire() && !gone(x, y - 1, z)) continue;
 			burning.add(i);
 		}
@@ -138,7 +145,7 @@ public final class Patterns {
 
 	private void pillar(List<Integer> run) {
 		List<Integer> whole = withSidesteps(run);
-		boolean cautious = far || whole.stream().map(this::there).anyMatch(trait -> !trait.suspect());
+		boolean cautious = far || whole.stream().map(this::there).anyMatch(trait -> !trait.junk() && !trait.named());
 		if (cautious && tall(whole) < (pillarsNamed ? SHORTEST_PILLAR : SHORTEST_CAUTIOUS_PILLAR)) return;
 		String name = commonest(whole);
 		if (nearBuild(whole)) leave(new Findings.Group(a(name) + " pillar by a build", name + " pillars by builds", cells(whole)));
@@ -146,6 +153,8 @@ public final class Patterns {
 			name + " pillars holding something up", cells(whole)));
 		else if (cautious && standsOnAFloor(whole)) leave(new Findings.Group(a(name) + " pillar standing on a floor",
 			name + " pillars standing on floors", cells(whole)));
+		else if (tall(whole) < TALLER_THAN_A_PATCH && inAPatch(whole)) leave(new Findings.Group(a(name) + " pillar among more of it",
+			name + " pillars among more of it", cells(whole)));
 		else take(new Findings.Group(a(name) + " pillar", name + " pillars", cells(whole)));
 	}
 
@@ -175,6 +184,27 @@ public final class Patterns {
 		}
 		List<Integer> cells = List.copyOf(whole);
 		return cells.size() > 2 * tall(cells) ? List.copyOf(run) : cells;
+	}
+
+	/** Brought here, going by the ground further out, but with so much more of it round this that it lies as the land was made. */
+	private boolean inAPatch(List<Integer> cells) {
+		Trait first = there(cells.getFirst());
+		if (!first.foreign() || first.named()) return false;
+		boolean earth = earth(first);
+		int x = grid.x(cells.getFirst()), y = grid.y(cells.getFirst()), z = grid.z(cells.getFirst()), more = -cells.size();
+		for (int dy = -PATCH_REACH; dy <= PATCH_REACH; dy++)
+			for (int dz = -PATCH_REACH; dz <= PATCH_REACH; dz++)
+				for (int dx = -PATCH_REACH; dx <= PATCH_REACH; dx++) {
+					if (!grid.inside(x + dx, y + dy, z + dz)) continue;
+					Trait trait = grid.at(x + dx, y + dy, z + dz);
+					if (trait != null && (trait.id().equals(first.id()) || earth && earth(trait)) && ++more >= PATCH) return true;
+				}
+		return false;
+	}
+
+	/** Grass is dirt with the sky on it, and a slab of either is still the ground. */
+	private static boolean earth(Trait trait) {
+		return !trait.open() && (trait.id().contains("dirt") || trait.id().contains("grass_block") || trait.id().contains("grass_slab"));
 	}
 
 	private static String a(String name) {
@@ -261,6 +291,8 @@ public final class Patterns {
 			Findings.Group group = new Findings.Group("a " + what + " spill", what + " spills", cells(body.cells));
 			if (fluid == Trait.Fluid.WATER && near(body.cells, trait -> trait.id().contains(FIELD))) {
 				leave(new Findings.Group("water beside a field", "waters beside fields", group.cells()));
+			} else if (fluid == Trait.Fluid.WATER && !named && near(body.cells, trait -> trait.marker() || trait.id().equals(LAID_PATH))) {
+				leave(new Findings.Group("water by a build", "waters by builds", group.cells()));
 			} else if (foreign || named) take(group);
 			else leave(new Findings.Group("a " + what + " fall from " + sources + (sources == 1 ? " source" : " sources")
 				+ " that could be a natural spring", what + " falls that could be natural springs", group.cells()));
@@ -296,6 +328,8 @@ public final class Patterns {
 				leave(new Findings.Group(size + " " + name + " next to a build", name + " next to builds", cells(body.cells)));
 			} else if (near(body.cells, trait -> trait.id().equals(LAID_PATH))) {
 				leave(new Findings.Group(size + " " + name + " next to a path", name + " next to paths", cells(body.cells)));
+			} else if (inAPatch(body.cells)) {
+				leave(new Findings.Group(size + " " + name + " among more of it", name + " among more of it", cells(body.cells)));
 			} else if ((first.junk() && size <= LARGEST_SPLOTCH) || (first.named() && size <= LARGEST_NAMED_SPECK)) {
 				take(new Findings.Group(a(name) + " splotch", name + " splotches", cells(body.cells)));
 			} else {

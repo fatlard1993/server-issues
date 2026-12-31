@@ -155,7 +155,7 @@ public final class Scan {
 		Further further = pillarsNamed || findings.cleaned().stream().anyMatch(group -> group.one().endsWith(" pillar"))
 			? FarPillars.around(level, at, block -> counts.getOrDefault(block,
 				new Count(id(block), 0, (double) sampled.getOrDefault(block, 0) / Math.max(1, sampledTotal),
-					false, named(block, words, lookingAt))), corner, grid)
+					false, named(block, words, lookingAt))), (there, state, count) -> trait(level, there, state, count), corner, grid)
 			: Further.NOT_LOOKED;
 		List<Count> commonest = counts.values().stream()
 			.filter(count -> !count.id().endsWith("air"))

@@ -13,6 +13,7 @@
 			"justfatlard.server_issues.gametest.ClientsWatchNoCrashes",
 			"justfatlard.server_issues.gametest.IceCaveFormations",
 			"justfatlard.server_issues.gametest.TallTower",
+			"justfatlard.server_issues.mess.ManyPosts",
 			"justfatlard.server_issues.gametest.ReportWaitsForNoLand",
 			"justfatlard.server_issues.gametest.PillarsPictured",
 			"justfatlard.server_issues.gametest.ReportBox",

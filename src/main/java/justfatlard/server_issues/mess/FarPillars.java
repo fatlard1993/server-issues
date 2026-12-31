@@ -35,11 +35,20 @@ final class FarPillars {
 	private static final int ROOM = 6;
 	private static final int ROOM_UP = 12;
 
+	/** What a state is to the scan, worked out where it was first met. */
+	@FunctionalInterface
+	interface Reading {
+		Trait of(BlockPos at, BlockState state, Scan.Count count);
+	}
+
 	/** @param near the box already scanned, whose corner is {@code corner}: what stands in it is not looked at again */
-	static Scan.Further around(ServerLevel level, BlockPos at, Function<Block, Scan.Count> count, BlockPos corner, Grid near) {
+	static Scan.Further around(ServerLevel level, BlockPos at, Function<Block, Scan.Count> count, Reading reading, BlockPos corner, Grid near) {
 		// Asked for every block of whole sections, and working out whether the report names one is slow
-		Map<Block, Scan.Count> known = new IdentityHashMap<>();
-		Function<Block, Scan.Count> counts = block -> known.computeIfAbsent(block, count);
+		Map<Block, Scan.Count> counted = new IdentityHashMap<>();
+		Function<Block, Scan.Count> counts = block -> counted.computeIfAbsent(block, count);
+		// The same few states fill every room, and there is a room for each block that might be part of a pillar
+		Map<BlockState, Trait> known = new IdentityHashMap<>();
+		Reading traits = (there, state, seenAs) -> known.computeIfAbsent(state, first -> reading.of(there, first, seenAs));
 		List<Scan.Placed> mess = new ArrayList<>(), unsure = new ArrayList<>();
 		Set<BlockPos> seen = new HashSet<>();
 		int chunkX = SectionPos.blockToSectionCoord(at.getX()), chunkZ = SectionPos.blockToSectionCoord(at.getZ());
@@ -59,7 +68,7 @@ final class FarPillars {
 						BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + dx, bottom + dy, chunk.getPos().getMinBlockZ() + dz);
 						if (near.across(pos.getX() - corner.getX(), pos.getZ() - corner.getZ()) || seen.contains(pos)
 							|| !standsAlone(level, pos)) continue;
-						Grid room = room(level, pos, counts);
+						Grid room = room(level, pos, counts, traits);
 						Findings found = Patterns.farPillars(room);
 						keep(found.cleaned(), room, pos, mess, seen);
 						keep(found.left(), room, pos, unsure, seen);
@@ -90,22 +99,22 @@ final class FarPillars {
 		return true;
 	}
 
-	private static Grid room(ServerLevel level, BlockPos middle, Function<Block, Scan.Count> counts) {
+	private static Grid room(ServerLevel level, BlockPos middle, Function<Block, Scan.Count> counts, Reading traits) {
 		BlockPos corner = middle.offset(-ROOM, -ROOM_UP, -ROOM);
 		int across = 2 * ROOM + 1, up = 2 * ROOM_UP + 1;
 		Grid.Outside world = (x, y, z) -> {
 			BlockPos there = corner.offset(x, y, z);
 			if (!Scan.ready(level, there)) return null;
 			BlockState state = level.getBlockState(there);
-			return Scan.trait(level, there, state, counts.apply(state.getBlock()));
+			return traits.of(there, state, counts.apply(state.getBlock()));
 		};
 		int[] cells = new int[across * up * across];
-		Trait[] traits = new Trait[cells.length];
+		Trait[] read = new Trait[cells.length];
 		for (int i = 0; i < cells.length; i++) {
-			traits[i] = world.at(i % across, i / (across * across), i / across % across);
-			cells[i] = traits[i] == null ? Grid.UNKNOWN : i;
+			read[i] = world.at(i % across, i / (across * across), i / across % across);
+			cells[i] = read[i] == null ? Grid.UNKNOWN : i;
 		}
-		return new Grid(across, up, across, cells, traits, world);
+		return new Grid(across, up, across, cells, read, world);
 	}
 
 	/** Only the pillar the room was read for: another in the same room may run out of its side. */

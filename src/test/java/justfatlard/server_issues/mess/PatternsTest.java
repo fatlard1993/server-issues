@@ -180,6 +180,30 @@ class PatternsTest {
 	}
 
 	@Test
+	void aPostOnAPlankFloorStaysAndOneOnTheGroundIsCleaned() {
+		ground();
+		column(3, 3, 1, 6, DIRT);
+		assertEquals(6, Patterns.farPillars(grid()).cleanedBlocks());
+		column(3, 3, 0, 0, PLANKS);
+		Findings findings = Patterns.farPillars(grid());
+		assertEquals(0, findings.cleanedBlocks(), "taken out of a house: " + findings.cleaned());
+		assertEquals(1, findings.left().size(), "left without a word");
+		assertEquals(6, Patterns.find(grid(), false).cleanedBlocks(), "a dirt one the reporter stands at is mess on any floor");
+	}
+
+	@Test
+	void waterBesideAFieldStaysAndOnePouredOutIsCleaned() {
+		for (int x = 0; x < WIDE; x++) for (int z = 0; z < WIDE; z++) column(x, z, -20, 3, STONE);
+		for (int x = 2; x <= 4; x++) world.put(List.of(x, 3, 3), new Trait("minecraft:water", "water", true, Trait.Fluid.WATER, x == 2, false,
+			false, false, false, false, false, true, false, false, false));
+		assertEquals(3, Patterns.find(grid(), false).cleanedBlocks());
+		world.put(List.of(3, 3, 4), trait("minecraft:farmland", false, false, false, false));
+		Findings findings = Patterns.find(grid(), false);
+		assertEquals(0, findings.cleanedBlocks(), "a field's water taken: " + findings.cleaned());
+		assertEquals(1, findings.left().size(), "left without a word");
+	}
+
+	@Test
 	void furtherOutAStubIsNoPillar() {
 		ground();
 		column(3, 3, 1, 4, DIRT);

@@ -33,6 +33,7 @@ public final class Patterns {
 	static final int BUILD_REACH = 2;
 	/** A village sets cobblestone, plain and mossy, one at a time into the ground its paths cross. */
 	private static final String LAID_PATH = "minecraft:dirt_path";
+	private static final String FIELD = "farmland";
 	/** Half a clump must face open air: natural blobs sit buried in stone, dropped blocks sit out in the open. */
 	static final double LEAST_EXPOSED = 0.5;
 
@@ -143,6 +144,8 @@ public final class Patterns {
 		if (nearBuild(whole)) leave(new Findings.Group(a(name) + " pillar by a build", name + " pillars by builds", cells(whole)));
 		else if (cautious && holdsSomething(whole)) leave(new Findings.Group(a(name) + " pillar holding something up",
 			name + " pillars holding something up", cells(whole)));
+		else if (cautious && standsOnAFloor(whole)) leave(new Findings.Group(a(name) + " pillar standing on a floor",
+			name + " pillars standing on floors", cells(whole)));
 		else take(new Findings.Group(a(name) + " pillar", name + " pillars", cells(whole)));
 	}
 
@@ -217,6 +220,13 @@ public final class Patterns {
 		return false;
 	}
 
+	/** Planks, or what was brought here and is not the stuff people drop: a post in a house still going up. */
+	private boolean standsOnAFloor(List<Integer> cells) {
+		int foot = cells.stream().min(Comparator.comparingInt(grid::y)).orElseThrow();
+		Trait below = grid.at(grid.x(foot), grid.y(foot) - 1, grid.z(foot));
+		return below != null && below.solidBlock() && (below.crafted() || below.foreign() && !below.junk() && !below.natural());
+	}
+
 	/** Also for cells above and below the box. */
 	private Trait there(int i) {
 		return grid.at(grid.x(i), grid.y(i), grid.z(i));
@@ -249,7 +259,9 @@ public final class Patterns {
 			if (sources > MOST_SPILL_SOURCES || flowing < 2 * Math.max(1, sources)) continue;
 			String what = fluid == Trait.Fluid.LAVA ? "lava" : "water";
 			Findings.Group group = new Findings.Group("a " + what + " spill", what + " spills", cells(body.cells));
-			if (foreign || named) take(group);
+			if (fluid == Trait.Fluid.WATER && near(body.cells, trait -> trait.id().contains(FIELD))) {
+				leave(new Findings.Group("water beside a field", "waters beside fields", group.cells()));
+			} else if (foreign || named) take(group);
 			else leave(new Findings.Group("a " + what + " fall from " + sources + (sources == 1 ? " source" : " sources")
 				+ " that could be a natural spring", what + " falls that could be natural springs", group.cells()));
 		}

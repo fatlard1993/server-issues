@@ -48,7 +48,7 @@ public final class TallTower implements FabricClientGameTest {
 				if (cleaned != TALL) return "cleaned " + cleaned + " of a tower of " + TALL;
 				if (standing(level, foot) != 0) return standing(level, foot) + " blocks of the tower were left standing";
 				if (standing(level, meant) != TALL) return "a tower with a torch on top lost " + (TALL - standing(level, meant)) + " blocks";
-				Cleanup.Undone undone = Cleanup.undo(level, REPORT, "the test");
+				Cleanup.Undone undone = Cleanup.undo(level, REPORT, "the test").getNow(new Cleanup.Undone(0, 0));
 				if (undone == null || undone.restored() != TALL || standing(level, foot) != TALL) return "undo put back " + undone;
 				return "";
 			});

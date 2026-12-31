@@ -222,6 +222,10 @@ public final class Messes {
 			source.sendFailure(Component.literal("That is " + volume + " blocks; " + LARGEST_CLEAN + " at most at once."));
 			return 0;
 		}
+		if (!Cleanup.reachable(level.get(), from, to)) {
+			source.sendFailure(Component.literal("Some of that land is not loaded, so nothing was cleaned. Try again from beside it."));
+			return 0;
+		}
 		List<BlockPos> positions = new ArrayList<>();
 		for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
 			if (only == null || only.test(new BlockInWorld(level.get(), pos, true))) positions.add(pos.immutable());
@@ -243,17 +247,25 @@ public final class Messes {
 		int number = IntegerArgument.getInteger(context, "number");
 		Optional<ServerLevel> level = levelOf(source, number);
 		if (level.isEmpty()) return 0;
-		Cleanup.Undone undone = Cleanup.undo(level.get(), number, source.getTextName());
+		Cleanup.undo(level.get(), number, source.getTextName()).thenAccept(undone -> tellUndone(source, number, undone))
+			.exceptionally(error -> {
+				Main.LOGGER.error("[{}] #{} could not be put back", Main.MOD_ID, number, error);
+				source.sendFailure(Component.literal("The land for #" + number + " would not load, so nothing was put back."));
+				return null;
+			});
+		return 1;
+	}
+
+	private static void tellUndone(CommandSourceStack source, int number, Cleanup.Undone undone) {
 		if (undone == null) {
 			source.sendFailure(Component.literal("Nothing cleaned for #" + number + " to put back."));
-			return 0;
+			return;
 		}
 		Main.LOGGER.info("[{}] #{} cleanup undone by {}: {} put back, {} built over", Main.MOD_ID, number,
 			source.getTextName(), undone.restored(), undone.occupied());
 		source.sendSuccess(() -> Component.literal("Put back " + undone.restored() + " blocks for #" + number
 			+ (undone.occupied() > 0 ? "; " + undone.occupied() + " stay gone, something is there now." : ".")
 		).withStyle(ChatFormatting.GREEN), true);
-		return undone.restored();
 	}
 
 	/** Where a mess report was made, which is where cleaning for it happens, whoever runs it from wherever. */

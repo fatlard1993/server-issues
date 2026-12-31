@@ -9,6 +9,8 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -20,6 +22,8 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,7 +40,11 @@ public final class Cleanup {
 
 	private static final Gson GSON = new Gson();
 
-	private record Removed(int x, int y, int z, String was) {}
+	private record Removed(int x, int y, int z, String was) {
+		BlockPos pos() {
+			return new BlockPos(x, y, z);
+		}
+	}
 
 	private record Cleaning(String time, String by, String why, List<Removed> blocks) {}
 
@@ -48,11 +56,26 @@ public final class Cleanup {
 		return FOLDER.resolve(report + ".jsonl");
 	}
 
-	/** Write down, then clear. @return how many were cleared, or -1 when nothing could be written and nothing was touched */
+	/**
+	 * Whether everything from one corner to the other can be read and changed without the server stopping to
+	 * load land: a changed block asks the ones beside it, so the land one further out has to be there too.
+	 */
+	static boolean reachable(ServerLevel level, BlockPos from, BlockPos to) {
+		return landFor(from, to).allMatch(land -> Scan.ready(level, land.getMiddleBlockPosition(0)));
+	}
+
+	private static Stream<ChunkPos> landFor(BlockPos from, BlockPos to) {
+		return ChunkPos.rangeClosed(
+			new ChunkPos(Math.min(from.getX(), to.getX()) - 1 >> 4, Math.min(from.getZ(), to.getZ()) - 1 >> 4),
+			new ChunkPos(Math.max(from.getX(), to.getX()) + 1 >> 4, Math.max(from.getZ(), to.getZ()) + 1 >> 4));
+	}
+
+	/** Write down, then clear; what lies against land that is not loaded stays. @return how many were cleared, or -1 when nothing could be written and nothing was touched */
 	public static synchronized int clear(ServerLevel level, List<BlockPos> positions, int report, String by, String why) {
 		List<Removed> removed = new ArrayList<>();
 		List<BlockPos> clearing = new ArrayList<>();
 		for (BlockPos pos : positions) {
+			if (!reachable(level, pos, pos)) continue;
 			BlockState state = level.getBlockState(pos);
 			if (state.isAir() || state.hasBlockEntity()) continue;
 			removed.add(new Removed(pos.getX(), pos.getY(), pos.getZ(), BlockStateParser.serialize(state)));
@@ -67,12 +90,28 @@ public final class Cleanup {
 
 	/**
 	 * Puts back everything cleaned for the report since it was last undone, newest first, wherever it is
-	 * still empty: something built there since stays. @return null when there was nothing to undo
+	 * still empty: something built there since stays. It may be asked for from anywhere, so land nobody is near
+	 * is loaded first, while the server goes on. Gives null when there was nothing to undo.
 	 */
-	public static synchronized Undone undo(ServerLevel level, int report, String by) {
+	public static CompletableFuture<Undone> undo(ServerLevel level, int report, String by) {
+		List<ChunkPos> missing = since(report).stream().flatMap(cleaning -> cleaning.blocks().stream())
+			.flatMap(block -> landFor(block.pos(), block.pos())).distinct()
+			.filter(land -> !Scan.ready(level, land.getMiddleBlockPosition(0))).toList();
+		if (missing.isEmpty()) return CompletableFuture.completedFuture(putBack(level, report, by));
+		return CompletableFuture.allOf(missing.stream()
+				.map(land -> level.getChunkSource().addTicketAndLoadWithRadius(TicketType.PORTAL, land, 0)).toArray(CompletableFuture[]::new))
+			.thenApplyAsync(loaded -> {
+				if (!missing.stream().allMatch(land -> Scan.ready(level, land.getMiddleBlockPosition(0)))) {
+					throw new IllegalStateException("the land would not load");
+				}
+				return putBack(level, report, by);
+			}, level.getServer());
+	}
+
+	private static List<Cleaning> since(int report) {
 		List<Cleaning> since = new ArrayList<>();
 		Path file = file(report);
-		if (!Files.exists(file)) return null;
+		if (!Files.exists(file)) return since;
 		try {
 			for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
 				if (line.isBlank()) continue;
@@ -82,15 +121,20 @@ public final class Cleanup {
 			}
 		} catch (IOException | RuntimeException e) {
 			Main.LOGGER.error("[{}] {} does not read, so nothing was put back: {}", Main.MOD_ID, file, e.getMessage());
-			return new Undone(0, 0);
+			return List.of();
 		}
+		return since;
+	}
+
+	private static synchronized Undone putBack(ServerLevel level, int report, String by) {
+		List<Cleaning> since = since(report);
 		if (since.isEmpty()) return null;
 		if (!append(report, new Undoing(now(), by))) return new Undone(0, 0);
 
 		int restored = 0, occupied = 0;
 		for (Cleaning cleaning : since.reversed()) {
 			for (Removed block : cleaning.blocks().reversed()) {
-				BlockPos pos = new BlockPos(block.x(), block.y(), block.z());
+				BlockPos pos = block.pos();
 				if (!level.getBlockState(pos).isAir()) {
 					occupied++;
 					continue;

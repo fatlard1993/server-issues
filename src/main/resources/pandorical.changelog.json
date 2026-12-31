@@ -6,6 +6,16 @@
   ],
   "group": "Together",
   "versions": {
+    "1.3.19": [
+      "/mess clears leftover plank pillars, ones that step to the side, and, when you say pillar or tower, the others standing further off.",
+      "A /mess report carries a picture of what you were looking at, taken before anything is cleaned.",
+      "A mess report no longer holds up the server for everyone when land close by is still being made.",
+      "A mess report leaves the cobblestones a village has laid beside its paths.",
+      "A mess report leaves the water beside a field, and a pillar that stands on a plank floor.",
+      "A mess report about pillars no longer makes the server stutter where there are many posts near by.",
+      "Undoing or running a clean-up no longer stalls the server when nobody is near the spot.",
+      "A mess report leaves a village's hay and well water, a ruined portal's netherrack and soul fire alone."
+    ],
     "1.3.18": [
       "News that your report was sorted waits until you have said the server's password, where somebody who came in under your name used to hear it instead of you."
     ],
